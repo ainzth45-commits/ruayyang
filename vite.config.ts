@@ -50,6 +50,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        // รับ Web Push แจ้งเตือนวันฝึก (public/push-sw.js)
+        importScripts: ['push-sw.js'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         // ข้อมูลจาก Supabase ห้าม cache — cache เฉพาะไฟล์ OCR จาก CDN (เวอร์ชันตายตัว)

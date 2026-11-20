@@ -2,7 +2,7 @@
 import type { KV, SlipStore } from '../data/localRepo'
 import type { DateKey } from '../domain/types'
 import { DEFAULT_SETTINGS, emptySchedule } from './logic'
-import { validateExercise, validateSet, validateSettings, validateTemplate, type FitRepo } from './repo'
+import { validateExercise, validatePushKeys, validateSet, validateSettings, validateTemplate, type FitRepo, type PushKeys } from './repo'
 import type { FitExercise, FitSchedule, FitSession, FitSet, FitSettings, FitTemplate, NewFitExercise, NewFitSet, Weekday } from './types'
 
 interface State {
@@ -162,6 +162,12 @@ export class LocalFitRepo implements FitRepo {
     this.s.sets = this.s.sets.filter((x) => x.id !== id)
     this.save()
   }
+
+  // โหมดตัวอย่าง: จำเครื่องไว้ในหน่วยความจำ ส่งแจ้งเตือนจริงไม่ได้ (ไม่มีหลังบ้าน)
+  private pushKeys = new Map<string, PushKeys>()
+  async savePushSubscription(s: PushKeys) { validatePushKeys(s); this.pushKeys.set(s.endpoint, { ...s }) }
+  async deletePushSubscription(endpoint: string) { this.pushKeys.delete(endpoint) }
+  async sendTestPush(): Promise<number> { throw new Error('ทดลองแจ้งเตือนได้เฉพาะแอปจริง (โหมดตัวอย่างไม่มีหลังบ้าน)') }
 
   async uploadImage(file: Blob) {
     const ext = ({ 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[file.type] ?? 'jpg'
