@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, splitName, targetSet, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
+  activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, splitName, targetSet, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
   nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
 } from './logic'
 import type { FitSchedule, FitSession, FitSet, PlanSnapshot } from './types'
@@ -184,13 +184,6 @@ describe('input cleaning', () => {
     expect(parseWeightsInput('abc').ok).toBe(false)
     expect(parseWeightsInput('600').ok).toBe(false)
     expect(parseWeightsInput(Array.from({ length: 21 }, (_, i) => i + 1).join(',')).ok).toBe(false)
-  })
-  it('accepts only https video links and strips invisible characters', () => {
-    expect(cleanVideoUrl('​https://youtu.be/abc ')).toEqual({ ok: true, value: 'https://youtu.be/abc' })
-    expect(cleanVideoUrl('')).toEqual({ ok: true, value: null })
-    expect(cleanVideoUrl('http://youtu.be/abc').ok).toBe(false)
-    expect(cleanVideoUrl('javascript:alert(1)').ok).toBe(false)
-    expect(cleanVideoUrl('not a url').ok).toBe(false)
   })
 })
 

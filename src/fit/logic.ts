@@ -245,19 +245,6 @@ export function parseWeightsInput(raw: string): { ok: true; value: Grams[] } | {
   return { ok: true, value: [...out].sort((a, b) => a - b) }
 }
 
-/** ลิงก์ดูท่า: รับเฉพาะ https เพื่อกันลิงก์แปลก (javascript: ฯลฯ) */
-export function cleanVideoUrl(raw: string): { ok: true; value: string | null } | { ok: false; error: string } {
-  const v = raw.replace(/[​-‍﻿]/g, '').trim()
-  if (!v) return { ok: true, value: null }
-  if (v.length > 500) return { ok: false, error: 'ลิงก์ยาวเกินไป' }
-  try {
-    const u = new URL(v)
-    if (u.protocol !== 'https:') return { ok: false, error: 'ลิงก์ต้องขึ้นต้นด้วย https://' }
-    return { ok: true, value: u.toString() }
-  } catch {
-    return { ok: false, error: 'ลิงก์ไม่ถูกต้อง' }
-  }
-}
 
 /** เซ็ตที่จะทำในหน้าฝึก: ท่าที่เลือกเอง (ถ้ายังมีเซ็ตเหลือ) ไม่งั้นตามลำดับแผน */
 export function targetSet(plan: PlanSnapshot, sets: FitSet[], focusExerciseId: string | null): { exercise: PlannedExercise; setNo: number } | null {

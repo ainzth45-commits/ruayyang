@@ -3,7 +3,7 @@ import { Check, ChevronDown, ChevronUp, ImagePlus, Plus, Trash2 } from 'lucide-r
 import { PageHeader } from '../../ui/components/PageHeader'
 import { ConfirmButton, Sheet } from '../../ui/components/Sheet'
 import { resizeKeepAlpha } from '../../ocr/image'
-import { cleanVideoUrl, formatClock, formatKg, repsLabel } from '../logic'
+import { formatClock, formatKg, repsLabel } from '../logic'
 import { WEEKDAYS, type FitExercise, type FitTemplate, type NewFitExercise, type Weekday } from '../types'
 import { useFit } from './FitContext'
 import { EmptyPlan, ExerciseImage, ExName, Stepper } from './parts'
@@ -125,19 +125,14 @@ function ExerciseSheet({ target, onClose }: { target: { id?: string; templateId:
   const saved = target.id ? data?.exercises.find((e) => e.id === target.id) ?? null : null
   const siblings = data?.exercises.filter((e) => e.templateId === target.templateId) ?? []
   const [form, setForm] = useState<NewFitExercise>(() => (saved ? { ...saved } : blank(target.templateId, siblings.length)))
-  const [video, setVideo] = useState(saved?.videoUrl ?? '')
-  const [err, setErr] = useState<string | null>(null)
   const set = <K extends keyof NewFitExercise>(k: K, v: NewFitExercise[K]) => setForm((f) => ({ ...f, [k]: v }))
   const weights = [...new Set([...(data?.settings.weightsG ?? []), ...(form.weightG ? [form.weightG] : [])])].sort((a, b) => a - b)
 
   const save = async () => {
-    const url = cleanVideoUrl(video)
-    if (!url.ok) { setErr(url.error); return }
-    setErr(null)
     const note = form.note?.replace(/[​-‍﻿]/g, '').trim().slice(0, 300) || null
     // รูปจัดการแยก (อัปโหลดทันที) — ใช้ path ล่าสุดจากข้อมูลจริง ไม่ทับด้วยค่าเก่าในฟอร์ม
     const ok = await act(() => repo.saveExercise({
-      ...form, name: form.name.replace(/[​-‍﻿]/g, ''), note, videoUrl: url.value, ...(saved ? { id: saved.id, imageStartPath: saved.imageStartPath, imageEndPath: saved.imageEndPath } : {}),
+      ...form, name: form.name.replace(/[​-‍﻿]/g, ''), note, ...(saved ? { id: saved.id, imageStartPath: saved.imageStartPath, imageEndPath: saved.imageEndPath } : {}),
     }), saved ? 'บันทึกท่าแล้ว' : 'เพิ่มท่าแล้ว')
     if (ok) onClose()
   }
@@ -159,11 +154,7 @@ function ExerciseSheet({ target, onClose }: { target: { id?: string; templateId:
         {weights.map((g) => <button key={g} type="button" className="fit-chip num" aria-pressed={form.weightG === g} onClick={() => set('weightG', g)}>{formatKg(g)}</button>)}
         <button type="button" className="fit-chip wide" aria-pressed={form.weightG === null} onClick={() => set('weightG', null)}>ยังไม่ระบุ</button>
       </div>
-      <label className="field" style={{ marginTop: 12 }}><span>ลิงก์ดูท่า (YouTube) — ไม่บังคับ</span>
-        <input className={`input${err ? ' err' : ''}`} inputMode="url" maxLength={500} value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://youtu.be/…" />
-        {err && <div className="err-text" role="alert">{err}</div>}
-      </label>
-      <label className="field"><span>โน้ต — ไม่บังคับ</span>
+      <label className="field" style={{ marginTop: 12 }}><span>โน้ต — ไม่บังคับ</span>
         <textarea className="input fit-textarea" maxLength={300} value={form.note ?? ''} onChange={(e) => set('note', e.target.value)} />
       </label>
 
