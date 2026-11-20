@@ -21,7 +21,7 @@ function safeEqual(a: string, b: string): boolean {
 
 const bangkokDate = (iso: string) => bangkokNow(new Date(iso)).today
 
-interface Outcome { user: number; sent: number; removed: number; skipped?: string }
+interface Outcome { user: number; sent: number; removed: number; skipped?: string; failed?: boolean }
 
 async function forUser(db: SupabaseClient, app: webpush.ApplicationServer, userId: string, test: boolean): Promise<Outcome> {
   const now = bangkokNow(new Date())
@@ -83,7 +83,11 @@ async function forUser(db: SupabaseClient, app: webpush.ApplicationServer, userI
       }
     }
   }
-  if (!test && sent > 0) await db.from('fit_reminder_log').insert({ user_id: userId, date: now.today, pending })
+  if (!test && sent > 0) {
+    const log = await db.from('fit_reminder_log').insert({ user_id: userId, date: now.today, pending })
+    // บันทึกไม่ได้ = รอบหน้าอาจส่งซ้ำ แต่แจ้งเตือนวันนี้ส่งไปแล้ว ไม่ถือว่าล้ม
+    if (log.error) console.error('reminder log failed', log.error.code)
+  }
   return { user: 1, sent, removed }
 }
 
@@ -114,8 +118,18 @@ Deno.serve(async (req) => {
   try {
     const app = await webpush.ApplicationServer.new({ contactInformation: CONTACT, vapidKeys: await webpush.importVapidKeys(JSON.parse(vapid)) })
     const results: Outcome[] = []
-    for (const u of users) results.push(await forUser(db, app, u, test))
-    return json(200, { users: users.length, sent: results.reduce((a, r) => a + r.sent, 0), removed: results.reduce((a, r) => a + r.removed, 0), skipped: results.filter((r) => r.skipped).map((r) => r.skipped) })
+    // ผู้ใช้คนหนึ่งพัง ไม่ให้คนอื่นพลาดแจ้งเตือน
+    for (const u of users) {
+      try {
+        results.push(await forUser(db, app, u, test))
+      } catch (e) {
+        console.error('user failed', (e as Error).message)
+        results.push({ user: 1, sent: 0, removed: 0, failed: true })
+      }
+    }
+    const failed = results.filter((r) => r.failed).length
+    if (test && failed) return json(500, { error: 'failed' })
+    return json(200, { users: users.length, sent: results.reduce((a, r) => a + r.sent, 0), removed: results.reduce((a, r) => a + r.removed, 0), failed, skipped: results.filter((r) => r.skipped).map((r) => r.skipped) })
   } catch (e) {
     console.error('fit-reminder failed', (e as Error).message)
     return json(500, { error: 'failed' })
