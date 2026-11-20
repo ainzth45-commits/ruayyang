@@ -82,7 +82,12 @@ export function Shell({ backend }: { backend: Backend }) {
 
   useEffect(() => {
     let alive = true
-    backend.fit.isReady().then((ok) => alive && setFitReady(ok), () => alive && setFitReady(false))
+    backend.fit.isReady().then((ok) => {
+      if (!alive) return
+      setFitReady(ok)
+      // ตัวเลขบนไอคอนให้ตรงข้อมูลจริงทุกครั้งที่เปิดแอป (แม้อยู่โหมดเงิน)
+      if (ok) void import('../fit/push').then((m) => m.refreshBadge(backend.fit))
+    }, () => alive && setFitReady(false))
     return () => { alive = false }
   }, [backend])
 

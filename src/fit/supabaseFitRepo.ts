@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { DateKey } from '../domain/types'
 import { DEFAULT_SETTINGS, emptySchedule } from './logic'
-import { validateExercise, validateSet, validateSettings, validateTemplate, type FitRepo } from './repo'
+import { validateExercise, validatePushKeys, validateSet, validateSettings, validateTemplate, type FitRepo, type PushKeys } from './repo'
 import type { FitExercise, FitSession, FitSet, FitSettings, FitTemplate, NewFitExercise, NewFitSet, Weekday } from './types'
 
 type Row = Record<string, any>
@@ -206,6 +206,23 @@ export class SupabaseFitRepo implements FitRepo {
   async deleteSet(id: string) {
     const { error } = await this.sb.from('fit_sets').delete().eq('id', id)
     if (error) fail(error, 'ลบเซ็ต')
+  }
+
+  async savePushSubscription(s: PushKeys) {
+    validatePushKeys(s)
+    const { error } = await this.sb.from('push_subscriptions').upsert({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, { onConflict: 'endpoint' })
+    if (error) fail(error, 'เปิดแจ้งเตือน')
+  }
+
+  async deletePushSubscription(endpoint: string) {
+    const { error } = await this.sb.from('push_subscriptions').delete().eq('endpoint', endpoint)
+    if (error) fail(error, 'ปิดแจ้งเตือน')
+  }
+
+  async sendTestPush(): Promise<number> {
+    const { data, error } = await this.sb.functions.invoke<{ sent?: number }>('fit-reminder', { body: { mode: 'test' } })
+    if (error) fail(new Error(error.message), 'ทดลองแจ้งเตือน')
+    return typeof data?.sent === 'number' ? data.sent : 0
   }
 
   async uploadImage(file: Blob) {

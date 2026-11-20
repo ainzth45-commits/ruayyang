@@ -5,6 +5,8 @@ import { formatClock, formatKg, parseWeightsInput } from '../logic'
 import { isTickOn, setTickOn } from '../prefs'
 import { useFit } from './FitContext'
 import { Stepper } from './parts'
+import { useApp } from '../../ui/store'
+import { disablePush, enablePush, pushStatus, type PushStatus } from '../push'
 
 export function FitSettingsScreen() {
   const { data, repo, act, busy } = useFit()
@@ -48,7 +50,53 @@ export function FitSettingsScreen() {
       <div className="switch"><span>เสียงในแอป (รวมเสียงพักหมด)</span><button type="button" className="toggle" role="switch" aria-checked={sound} aria-label="เสียง" onClick={() => { setSoundOn(!sound); setSound(!sound) }} /></div>
       <div className="switch"><span>เสียงนับทุกวินาทีระหว่างพัก</span><button type="button" className="toggle" role="switch" aria-checked={tick} aria-label="เสียงนับทุกวินาที" onClick={() => { setTickOn(!tick); setTick(!tick) }} /></div>
       <button type="button" className="btn ghost" onClick={() => play('rest')}>ลองฟังเสียงพักหมด</button>
-      <p className="muted fit-small">{wakeLock ? 'ระหว่างฝึก จอจะไม่ดับเอง' : 'เครื่องนี้ไม่รองรับการกันจอดับ ระหว่างฝึกให้ตั้งล็อกจออัตโนมัติให้นานขึ้น'} · ถ้าเปิดโหมดเงียบ เสียงจะไม่ดัง · iPhone ไม่ให้เว็บแอปสั่นเครื่องหรือเตือนตอนจอดับ</p>
+      <p className="muted fit-small">{wakeLock ? 'ระหว่างฝึก จอจะไม่ดับเอง' : 'เครื่องนี้ไม่รองรับการกันจอดับ ระหว่างฝึกให้ตั้งล็อกจออัตโนมัติให้นานขึ้น'} · ถ้าเปิดโหมดเงียบ เสียงจะไม่ดัง</p>
+
+      <NotifySection />
     </div>
+  )
+}
+
+const STATUS_TEXT: Record<PushStatus, string> = {
+  on: 'เปิดอยู่ · วันที่มีฝึกจะแจ้งเตือน 17:00 และขึ้นตัวเลขบนไอคอนแอป',
+  off: 'ยังไม่เปิด',
+  denied: 'iPhone บล็อกการแจ้งเตือนของแอปนี้อยู่ เปิดได้ที่ ตั้งค่า → การแจ้งเตือน → รวยยัง?',
+  'needs-install': 'ใช้ได้เมื่อเปิดแอปจากไอคอนบนหน้าจอโฮม (Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม)',
+  unsupported: 'เครื่องหรือเบราว์เซอร์นี้ยังไม่รองรับแจ้งเตือน (iPhone ต้องเป็น iOS 16.4 ขึ้นไป)',
+}
+
+/** แจ้งเตือนวันฝึก 17:00 + ตัวเลขบนไอคอน (นับวันฝึกที่ค้าง หายเมื่อกดเริ่มฝึก) */
+function NotifySection() {
+  const { repo } = useFit()
+  const { toast } = useApp()
+  const [status, setStatus] = useState<PushStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { void pushStatus().then(setStatus) }, [])
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    if (busy) return
+    setBusy(true)
+    try { await fn(); toast(ok) } catch (e) { toast((e as Error).message || 'ทำรายการไม่สำเร็จ', 'error') } finally {
+      setBusy(false)
+      setStatus(await pushStatus())
+    }
+  }
+  return (
+    <>
+      <div className="section-head" style={{ marginTop: 22 }}><h2>แจ้งเตือนวันฝึก</h2></div>
+      <div className="panel fit-notify">
+        <p><b>17:00 ของวันที่มีฝึก</b> ถ้ายังไม่ได้กดเริ่มฝึก จะมีแจ้งเตือนเข้า iPhone และตัวเลขบนไอคอนแอปนับวันที่ค้างไว้ หายเมื่อกดเริ่มฝึก</p>
+        <p className="muted fit-small" role="status">{status ? STATUS_TEXT[status] : 'กำลังเช็ก…'}</p>
+        {status === 'off' && <button type="button" className="btn primary fit-holo" disabled={busy} onClick={() => void run(() => enablePush(repo), 'เปิดแจ้งเตือนแล้ว')}>เปิดแจ้งเตือน 17:00</button>}
+        {status === 'on' && (
+          <>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(async () => {
+              const n = await repo.sendTestPush()
+              if (n === 0) throw new Error('ไม่มีเครื่องที่รับแจ้งเตือนได้ ลองกดปิดแล้วเปิดแจ้งเตือนใหม่')
+            }, 'ส่งแจ้งเตือนทดลองแล้ว')}>ทดลองแจ้งเตือน</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(() => disablePush(repo), 'ปิดแจ้งเตือนแล้ว')}>ปิดแจ้งเตือน</button>
+          </>
+        )}
+      </div>
+    </>
   )
 }

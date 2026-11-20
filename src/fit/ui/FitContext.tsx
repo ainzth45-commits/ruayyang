@@ -5,6 +5,7 @@ import { useApp } from '../../ui/store'
 import { play } from '../../ui/sound'
 import { activeRest, DEFAULT_SETTINGS, emptySchedule, resolveEnd, restAfter, snapshotPlan, sortExercises, sortTemplates } from '../logic'
 import { getTodayPick, isTickOn, setTodayPick } from '../prefs'
+import { badgeCount, syncBadge } from '../push'
 import type { FitRepo } from '../repo'
 import type { FitExercise, FitSchedule, FitSession, FitSet, FitSettings, FitTemplate, Grams } from '../types'
 
@@ -95,6 +96,8 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
       pastSessions: sessions.filter((s) => s.date < today),
       pastSets: all.filter((s) => s.sessionId !== session?.id),
     })
+    // ตัวเลขบนไอคอน: กดเริ่มฝึกแล้วโหลดใหม่ → session วันนี้มีแล้ว → เป็น 0 (หาย)
+    void syncBadge(badgeCount(templates, schedule ?? emptySchedule(), sessions))
   }, [repo])
 
   useEffect(() => {

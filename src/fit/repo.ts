@@ -42,9 +42,24 @@ export interface FitRepo {
   updateSet(id: string, patch: Partial<Pick<FitSet, 'reps' | 'weightG' | 'restUntil'>>): Promise<void>
   deleteSet(id: string): Promise<void>
 
+  /** ลงทะเบียนเครื่องรับแจ้งเตือนวันฝึก (ซ้ำ endpoint เดิม = อัปเดตกุญแจ) */
+  savePushSubscription(s: PushKeys): Promise<void>
+  deletePushSubscription(endpoint: string): Promise<void>
+  /** ส่งแจ้งเตือนทดลองไปทุกเครื่องของผู้ใช้นี้ทันที · คืนจำนวนเครื่องที่ส่งสำเร็จ */
+  sendTestPush(): Promise<number>
+
   uploadImage(file: Blob): Promise<string>
   imageUrl(path: string): Promise<string>
   deleteImage(path: string): Promise<void>
+}
+
+/** ข้อมูลจาก PushSubscription.toJSON() ของเบราว์เซอร์ */
+export interface PushKeys { endpoint: string; p256dh: string; auth: string }
+
+export function validatePushKeys(s: PushKeys): void {
+  if (typeof s.endpoint !== 'string' || !/^https:\/\//.test(s.endpoint) || s.endpoint.length > 1000) throw new Error('ข้อมูลการแจ้งเตือนของเครื่องนี้ไม่ถูกต้อง')
+  if (typeof s.p256dh !== 'string' || s.p256dh.length < 20 || s.p256dh.length > 200) throw new Error('ข้อมูลการแจ้งเตือนของเครื่องนี้ไม่ถูกต้อง')
+  if (typeof s.auth !== 'string' || s.auth.length < 8 || s.auth.length > 100) throw new Error('ข้อมูลการแจ้งเตือนของเครื่องนี้ไม่ถูกต้อง')
 }
 
 const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max

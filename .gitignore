@@ -25,3 +25,6 @@ scripts/clip/
 scripts/e2e/
 scripts/import_xlsx.py
 scripts/ocr-verify.mjs
+
+# แคชของ Supabase CLI
+supabase/.temp/
