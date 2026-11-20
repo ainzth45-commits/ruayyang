@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { isSoundOn, play, setSoundOn } from '../../ui/sound'
 import { formatClock, formatKg, parseWeightsInput } from '../logic'
+import { isTickOn, setTickOn } from '../prefs'
 import { useFit } from './FitContext'
 import { Stepper } from './parts'
 
@@ -11,6 +12,7 @@ export function FitSettingsScreen() {
   const [weights, setWeights] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [sound, setSound] = useState(isSoundOn())
+  const [tick, setTick] = useState(isTickOn())
   const settings = data?.settings
   useEffect(() => {
     if (!settings) return
@@ -43,7 +45,8 @@ export function FitSettingsScreen() {
       <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>บันทึก</button>
 
       <div className="section-head" style={{ marginTop: 22 }}><h2>เสียงและหน้าจอ</h2></div>
-      <div className="switch"><span>เสียงเตือนตอนพักหมด</span><button type="button" className="toggle" role="switch" aria-checked={sound} aria-label="เสียง" onClick={() => { setSoundOn(!sound); setSound(!sound) }} /></div>
+      <div className="switch"><span>เสียงในแอป (รวมเสียงพักหมด)</span><button type="button" className="toggle" role="switch" aria-checked={sound} aria-label="เสียง" onClick={() => { setSoundOn(!sound); setSound(!sound) }} /></div>
+      <div className="switch"><span>เสียงนับทุกวินาทีระหว่างพัก</span><button type="button" className="toggle" role="switch" aria-checked={tick} aria-label="เสียงนับทุกวินาที" onClick={() => { setTickOn(!tick); setTick(!tick) }} /></div>
       <button type="button" className="btn ghost" onClick={() => play('rest')}>ลองฟังเสียงพักหมด</button>
       <p className="muted fit-small">{wakeLock ? 'ระหว่างฝึก จอจะไม่ดับเอง' : 'เครื่องนี้ไม่รองรับการกันจอดับ ระหว่างฝึกให้ตั้งล็อกจออัตโนมัติให้นานขึ้น'} · ถ้าเปิดโหมดเงียบ เสียงจะไม่ดัง · iPhone ไม่ให้เว็บแอปสั่นเครื่องหรือเตือนตอนจอดับ</p>
     </div>

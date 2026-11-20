@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, targetSet, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
+  activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, splitName, targetSet, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
   nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
 } from './logic'
 import type { FitSchedule, FitSession, FitSet, PlanSnapshot } from './types'
@@ -206,5 +206,15 @@ describe('workout screen helpers', () => {
     // bench: 2×45 + 1×120 = 210 · เปลี่ยนท่า 120 · raise: 2×45 + 1×60 = 150 · พักสุดท้าย 60 → 540 วิ = 9 นาที
     expect(estimateMinutes(plan.exercises, 120)).toBe(9)
     expect(estimateMinutes([], 120)).toBe(0)
+  })
+})
+
+describe('exercise names', () => {
+  it('splits the Thai muscle label out of the English name', () => {
+    expect(splitName('One-Arm Dumbbell Row (ปีกหลัง)')).toEqual({ main: 'One-Arm Dumbbell Row', sub: 'ปีกหลัง' })
+    expect(splitName('Goblet Squat')).toEqual({ main: 'Goblet Squat', sub: null })
+    expect(splitName('  RDL  ')).toEqual({ main: 'RDL', sub: null })
+    expect(splitName('Row (a) (b)')).toEqual({ main: 'Row (a)', sub: 'b' })
+    expect(splitName('(ปีกหลัง)')).toEqual({ main: '(ปีกหลัง)', sub: null })
   })
 })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ConfirmButton, Sheet } from '../../ui/components/Sheet'
 import { formatKg, repChoices, targetLabel } from '../logic'
 import type { FitSet, Grams, PlannedExercise } from '../types'
+import { splitName } from '../logic'
 
 /**
  * แผงบันทึกเซ็ต: น้ำหนักเลือกไว้ให้แล้ว → แตะจำนวนครั้ง = บันทึกทันที (แตะเดียวจบ)
@@ -28,15 +29,15 @@ export function SetSheet({ exercise, setNo, existing, initialWeight, weights, pr
   const save = (reps: number) => { if (ready) onSave(reps, weight ?? null) }
 
   return (
-    <Sheet title={<>{exercise.name}<small className="fit-sheet-sub">เซ็ต {setNo}/{exercise.sets} · เป้า {targetLabel(exercise)}</small></>} onClose={onClose}>
+    <Sheet title={<>{splitName(exercise.name).main}<small className="fit-sheet-sub">เซ็ต {setNo}/{exercise.sets} · เป้า {targetLabel(exercise)}</small></>} onClose={onClose}>
       {previous && <p className="fit-prev-line">ครั้งก่อน เซ็ตนี้ <b className="num">{previous.weightG === null ? '—' : `${formatKg(previous.weightG)} กก.`} × {previous.reps}</b></p>}
 
       <div className="fit-label">น้ำหนัก (กก.)</div>
-      <div className="fit-chips" role="group" aria-label="เลือกน้ำหนัก">
+      <div className="fit-chips grid" role="group" aria-label="เลือกน้ำหนัก">
         {options.map((g) => (
           <button key={g} type="button" className="fit-chip num" aria-label={`${formatKg(g)} กิโลกรัม`} aria-pressed={weight === g} onClick={() => setWeight(g)}>{formatKg(g)}</button>
         ))}
-        <button type="button" className="fit-chip" aria-pressed={weight === null} onClick={() => setWeight(null)}>ไม่ใช้ดัมเบล</button>
+        <button type="button" className="fit-chip wide" aria-pressed={weight === null} onClick={() => setWeight(null)}>ไม่ใช้ดัมเบล</button>
       </div>
       {!ready && <p className="fit-hint-strong">เลือกน้ำหนักก่อน แล้วแตะจำนวนครั้ง</p>}
 

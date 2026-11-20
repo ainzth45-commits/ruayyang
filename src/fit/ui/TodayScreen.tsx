@@ -6,7 +6,7 @@ import { Sheet } from '../../ui/components/Sheet'
 import { estimateMinutes, formatClock, formatKg, previousFor, snapshotPlan, targetLabel, weekdayOf, weekStart } from '../logic'
 import type { FitExercise, FitSet, PlannedExercise } from '../types'
 import { useFit } from './FitContext'
-import { EmptyPlan, ExerciseImage, TemplatePicker } from './parts'
+import { EmptyPlan, ExerciseImage, ExName, TemplatePicker } from './parts'
 
 const DAY_NAMES = ['', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์', 'วันอาทิตย์']
 const SHORT = ['', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา']
@@ -84,14 +84,14 @@ function ProgramCard({ index, ex, info, prev, onNote }: {
       <ExerciseImage startPath={info?.imageStartPath ?? null} endPath={info?.imageEndPath ?? null} label={ex.name} size={96} />
       <div className="fit-program-body">
         <span className="fit-program-no num">{String(index).padStart(2, '0')}</span>
-        <b className="fit-program-name">{ex.name}</b>
+        <h3 className="fit-program-name" aria-label={ex.name}><ExName name={ex.name} /></h3>
         <span className="fit-program-meta"><b className="num">{ex.sets}</b> เซ็ต × {targetLabel(ex)} · พัก {formatClock(ex.restSec)}{ex.weightG !== null ? ` · ${formatKg(ex.weightG)} กก.` : ''}</span>
         {prev.length > 0 && <span className="fit-prev">ครั้งก่อน {prev.map((s) => `${s.weightG === null ? 'BW' : formatKg(s.weightG)}×${s.reps}`).join(' · ')}</span>}
         {info?.note && <p className="fit-note"><NotebookPen size={13} aria-hidden />{info.note}</p>}
         {info && (
           <div className="fit-program-tools">
-            {info.videoUrl && <a className="fit-tool" href={info.videoUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />ดูท่า</a>}
-            <button type="button" className="fit-tool" onClick={() => onNote(info)}><NotebookPen size={14} />{info.note ? 'แก้โน้ต' : 'โน้ต'}</button>
+            {info.videoUrl && <a className="fit-link-btn" href={info.videoUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} />ดูท่า</a>}
+            <button type="button" className="fit-link-btn" onClick={() => onNote(info)}><NotebookPen size={13} />{info.note ? 'แก้โน้ต' : 'เพิ่มโน้ต'}</button>
           </div>
         )}
       </div>

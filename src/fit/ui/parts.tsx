@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Dumbbell, Minus, Plus } from 'lucide-react'
 import { Sheet } from '../../ui/components/Sheet'
+import { splitName } from '../logic'
 import { useFit } from './FitContext'
 
 /** URL ของรูปท่า (signed URL / blob URL) จำไว้ทั้ง session กันโหลดซ้ำทุกครั้งที่เรนเดอร์ */
@@ -41,8 +42,8 @@ export function ExerciseImage({ startPath, endPath, size = 64, label }: { startP
   }, [both])
   const src = both ? (phase ? b : a) : a ?? b
   return (
-    <span className={`fit-img${src ? '' : ' empty'}`} style={{ width: size, height: size }} role="img" aria-label={src ? `รูปท่า ${label}` : `ยังไม่มีรูปท่า ${label}`}>
-      {src ? <img src={src} alt="" draggable={false} /> : <><Dumbbell size={Math.round(size * 0.32)} strokeWidth={1.4} /><small>รูปท่า</small></>}
+    <span className={`fit-img${src ? '' : ' is-empty'}`} style={{ width: size, height: size }} role="img" aria-label={src ? `รูปท่า ${label}` : `ยังไม่มีรูปท่า ${label}`}>
+      {src ? <img src={src} alt="" draggable={false} /> : <><Dumbbell size={Math.round(size * 0.32)} strokeWidth={1.4} />{size >= 60 && <small>รูปท่า</small>}</>}
     </span>
   )
 }
@@ -95,4 +96,10 @@ export function TemplatePicker({ scheduledId, onPick, onClose }: { scheduledId: 
       ))}
     </Sheet>
   )
+}
+
+/** ชื่อท่า: ภาษาอังกฤษเป็นหัว · ชื่อกล้ามเนื้อภาษาไทยเป็นบรรทัดรอง (ไม่ตัดบรรทัดกลางวงเล็บ) */
+export function ExName({ name, className }: { name: string; className?: string }) {
+  const { main, sub } = splitName(name)
+  return <span className={`fit-name${className ? ` ${className}` : ''}`}><span className="fit-name-main">{main}</span>{sub && <>{' '}<span className="fit-name-sub">{sub}</span></>}</span>
 }

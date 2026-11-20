@@ -8,6 +8,7 @@ import { useApp } from '../../ui/store'
 import { dayStatus, elapsedMs, formatDuration, formatKg, planStart, progress, setsOf, weekdayOf, weekSummary, type DayKind } from '../logic'
 import type { FitSession, FitSet } from '../types'
 import { useFit } from './FitContext'
+import { ExName } from './parts'
 
 const LABEL: Record<DayKind, string> = { full: 'ครบตามแผน', partial: 'ทำบางส่วน', missed: 'ไม่ได้ฝึก', rest: 'วันพัก', today: 'วันนี้', upcoming: 'ยังไม่ถึง', none: 'ก่อนเริ่มแผน' }
 
@@ -63,7 +64,7 @@ export function HistoryScreen() {
         </span>
         <div>
           <h3>สัปดาห์นี้ฝึกแล้ว {week.trainedDays} จาก {week.plannedDays} วัน</h3>
-          <p>เซ็ตที่ทำ {week.setsDone}/{week.setsPlanned || 0} ของวันที่ฝึก · {dateLabel(week.start)} – {dateLabel(addDays(week.start, 6))}</p>
+          <p>{dateLabel(week.start)} – {dateLabel(addDays(week.start, 6))} · เซ็ต {week.setsDone}/{week.setsPlanned || 0}</p>
         </div>
       </div>
 
@@ -98,7 +99,7 @@ export function HistoryScreen() {
               const list = setsOf(mySets, e.id)
               return (
                 <div key={e.id} className="fit-day-row">
-                  <b>{e.name}</b>
+                  <b><ExName name={e.name} /></b>
                   <span className="num">{list.length ? list.map((x) => `${x.weightG === null ? 'BW' : formatKg(x.weightG)}×${x.reps}`).join(' · ') : '—'}</span>
                 </div>
               )

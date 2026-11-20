@@ -280,3 +280,9 @@ export function estimateMinutes(exercises: Pick<PlannedExercise, 'sets' | 'restS
   sec += exercises[exercises.length - 1].restSec // พักสุดท้ายนับรวม (กติกาเจ้านาย)
   return Math.max(1, Math.round(sec / 60))
 }
+
+/** "Goblet Squat (ขา)" → { main: 'Goblet Squat', sub: 'ขา' } ไว้แสดงชื่ออังกฤษเป็นหัว + ไทยเป็นบรรทัดรอง */
+export function splitName(name: string): { main: string; sub: string | null } {
+  const m = /^(.*\S)\s*\(([^()]+)\)\s*$/.exec(name.trim())
+  return m ? { main: m[1], sub: m[2].trim() } : { main: name.trim(), sub: null }
+}

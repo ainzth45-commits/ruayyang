@@ -35,7 +35,7 @@ describe('today = program only, centre button = workout', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'ใช้แผน Push / Pull / Leg' }))
     expect(await screen.findByRole('heading', { name: 'Push' })).toBeTruthy()
-    expect(screen.getByText('Incline Dumbbell Bench Press (อกบน)')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Incline Dumbbell Bench Press (อกบน)' })).toBeTruthy()
     expect(screen.getAllByRole('img', { name: /ยังไม่มีรูปท่า/ }).length).toBe(4)
     expect(screen.queryByRole('button', { name: /บันทึกเซ็ต/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^เริ่มฝึก$/ })).toBeNull() // เริ่มฝึกได้จากปุ่มกลางเท่านั้น

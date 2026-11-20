@@ -6,7 +6,7 @@ import { activeRest, defaultWeight, elapsedMs, formatClock, formatDuration, form
 import { isTickOn, setTickOn } from '../prefs'
 import type { FitSet, Grams, PlannedExercise } from '../types'
 import { useFit } from './FitContext'
-import { ExerciseImage } from './parts'
+import { ExerciseImage, ExName } from './parts'
 import { SetSheet } from './SetSheet'
 
 /**
@@ -21,11 +21,14 @@ export function WorkoutScreen({ onClose }: { onClose: () => void }) {
   const [sweep, setSweep] = useState(false)
   const [editing, setEditing] = useState<{ exercise: PlannedExercise; setNo: number } | null>(null)
 
+  // Esc ปิดหน้าฝึก — ยกเว้นตอนมีแผ่นเปิดทับอยู่ (Esc ปิดแผ่นนั้นก่อน)
+  const sheetOpen = choosing || editing !== null
   useEffect(() => {
+    if (sheetOpen) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, sheetOpen])
   // พักหมดเอง → ปาดสีทั้งจอ แล้วขึ้นเซ็ตต่อไป
   useEffect(() => {
     if (!restDoneAt || Date.now() - restDoneAt > 2000) return
@@ -104,7 +107,7 @@ export function WorkoutScreen({ onClose }: { onClose: () => void }) {
             return (
               <button key={e.id} type="button" className="fit-pick-row" disabled={full} onClick={() => { setFocus(e.id); setChoosing(false) }}>
                 <ExerciseImage startPath={liveOf(e.id)?.imageStartPath ?? null} endPath={null} label={e.name} size={44} />
-                <span><b>{e.name}</b><small>{done}/{e.sets} เซ็ต</small></span>
+                <span><b><ExName name={e.name} /></b><small>{done}/{e.sets} เซ็ต</small></span>
                 {full && <Check size={18} aria-label="ครบแล้ว" />}
               </button>
             )
@@ -134,13 +137,13 @@ function SetStep({ exercise, setNo, image, prev, busy, done, onEdit, onLog }: {
   return (
     <div className="fit-step-set">
       <div className="fit-stage"><ExerciseImage startPath={image?.imageStartPath ?? null} endPath={image?.imageEndPath ?? null} label={exercise.name} size={240} /></div>
-      <h2 className="fit-work-name">{exercise.name}</h2>
+      <h2 className="fit-work-name" aria-label={exercise.name}><ExName name={exercise.name} /></h2>
       <p className="fit-work-meta"><b>เซ็ต {setNo}</b> / {exercise.sets} · เป้า {targetLabel(exercise)}</p>
       {prevSame && <p className="fit-prev-line">ครั้งก่อน เซ็ตนี้ <b className="num">{prevSame.weightG === null ? 'ไม่ใช้ดัมเบล' : `${formatKg(prevSame.weightG)} กก.`} × {prevSame.reps}</b></p>}
       <div className="fit-label">น้ำหนัก (กก.)</div>
-      <div className="fit-chips scroll" role="group" aria-label="เลือกน้ำหนัก">
+      <div className="fit-chips grid" role="group" aria-label="เลือกน้ำหนัก">
         {options.map((g) => <button key={g} type="button" className="fit-chip num" aria-label={`${formatKg(g)} กิโลกรัม`} aria-pressed={weight === g} onClick={() => setWeight(g)}>{formatKg(g)}</button>)}
-        <button type="button" className="fit-chip" aria-pressed={weight === null} onClick={() => setWeight(null)}>ไม่ใช้ดัมเบล</button>
+        <button type="button" className="fit-chip wide" aria-pressed={weight === null} onClick={() => setWeight(null)}>ไม่ใช้ดัมเบล</button>
       </div>
       {!ready && <p className="fit-hint-strong">เลือกน้ำหนักก่อน แล้วแตะจำนวนครั้ง</p>}
       <div className="fit-label">ทำได้กี่ครั้ง{exercise.perSide ? ' (ต่อข้าง)' : ''} — แตะแล้วเริ่มพักเลย</div>
@@ -185,19 +188,19 @@ function RestStep({ untilMs, totalSec, now, busy, next, nextImage, nextWeight, s
           <circle cx="60" cy="60" r={R} fill="none" stroke="#25272b" strokeWidth="7" />
           <circle cx="60" cy="60" r={R} fill="none" stroke="url(#fit-work-grad)" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - ratio)} transform="rotate(-90 60 60)" />
         </svg>
-        <div className="fit-timer-center"><div className="big num">{formatClock(left)}</div><small>REST</small></div>
+        <div className="fit-timer-center"><div><div className="big num">{formatClock(left)}</div><small>REST</small></div></div>
       </div>
+      {next ? (
+        <div className="fit-next-card">
+          <ExerciseImage startPath={img?.imageStartPath ?? null} endPath={img?.imageEndPath ?? null} label={next.exercise.name} size={64} />
+          <div><small>{switching ? 'ท่าต่อไป · เตรียมดัมเบล' : 'เซ็ตต่อไป'}</small><b><ExName name={next.exercise.name} /></b><span className="num">เซ็ต {next.setNo}/{next.exercise.sets}{w !== null ? ` · ${formatKg(w)} กก.` : ''} · {targetLabel(next.exercise)}</span></div>
+        </div>
+      ) : <p className="fit-rest-last">เซ็ตสุดท้ายของวันนี้แล้ว พักหมดเวลา = จบการฝึก</p>}
       <div className="fit-timer-btns">
         <button type="button" disabled={busy} onClick={() => onShift(-15)}>− 15 วิ</button>
         <button type="button" disabled={busy} onClick={() => onShift(30)}>+ 30 วิ</button>
         <button type="button" className="skip" disabled={busy} onClick={onSkip}>{next ? 'พร้อมแล้ว · ข้ามพัก' : 'ข้ามพัก · จบการฝึก'}</button>
       </div>
-      {next && (
-        <div className="fit-next-card">
-          <ExerciseImage startPath={img?.imageStartPath ?? null} endPath={img?.imageEndPath ?? null} label={next.exercise.name} size={64} />
-          <div><small>{switching ? 'ท่าต่อไป · เตรียมดัมเบล' : 'เซ็ตต่อไป'}</small><b>{next.exercise.name}</b><span className="num">เซ็ต {next.setNo}/{next.exercise.sets}{w !== null ? ` · ${formatKg(w)} กก.` : ''} · {targetLabel(next.exercise)}</span></div>
-        </div>
-      )}
     </div>
   )
 }
@@ -218,7 +221,7 @@ function DoneStep() {
       <div className="fit-done-list">
         {session.plan.exercises.map((e) => {
           const list = setsOf(data.sets, e.id)
-          return <div key={e.id}><b>{e.name}</b><span className="num">{list.length ? list.map((s) => `${s.weightG === null ? 'BW' : formatKg(s.weightG)}×${s.reps}`).join(' · ') : '—'}</span></div>
+          return <div key={e.id}><b><ExName name={e.name} /></b><span className="num">{list.length ? list.map((s) => `${s.weightG === null ? 'BW' : formatKg(s.weightG)}×${s.reps}`).join(' · ') : '—'}</span></div>
         })}
       </div>
     </div>
