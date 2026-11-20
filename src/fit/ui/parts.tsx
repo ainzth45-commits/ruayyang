@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Dumbbell, Minus, Plus } from 'lucide-react'
+import { Sheet } from '../../ui/components/Sheet'
 import { useFit } from './FitContext'
 
 /** URL ของรูปท่า (signed URL / blob URL) จำไว้ทั้ง session กันโหลดซ้ำทุกครั้งที่เรนเดอร์ */
@@ -77,5 +78,21 @@ export function EmptyPlan({ onOpenPlan }: { onOpenPlan?: () => void }) {
       }, 'ใส่แผน Push/Pull/Leg แล้ว')}>ใช้แผน Push / Pull / Leg</button>
       {onOpenPlan && <button type="button" className="btn ghost" onClick={onOpenPlan}>สร้างแผนเอง</button>}
     </div>
+  )
+}
+
+/** เลือกชุดที่จะเล่นวันนี้ (เล่นแทน/ชดเชย) — ตารางสัปดาห์ไม่เลื่อน */
+export function TemplatePicker({ scheduledId, onPick, onClose }: { scheduledId: string | null; onPick: (templateId: string) => void; onClose: () => void }) {
+  const { data, busy } = useFit()
+  const templates = data?.templates ?? []
+  return (
+    <Sheet title="เลือกชุดที่จะเล่นวันนี้" onClose={onClose}>
+      <p className="muted" style={{ marginTop: 0, fontSize: 13.5 }}>ตารางสัปดาห์ไม่เลื่อน · ประวัติจะบันทึกว่าเล่นชุดอื่นแทน</p>
+      {templates.map((t) => (
+        <button key={t.id} type="button" className="btn ghost" disabled={busy} onClick={() => onPick(t.id)}>
+          {t.name}{t.id === scheduledId ? ' (ตามแผน)' : ''} · {data?.exercises.filter((e) => e.templateId === t.id).length ?? 0} ท่า
+        </button>
+      ))}
+    </Sheet>
   )
 }

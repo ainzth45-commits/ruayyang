@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  activeRest, AUTO_CLOSE_MS, planStart, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
+  activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, targetSet, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
   nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
 } from './logic'
 import type { FitSchedule, FitSession, FitSet, PlanSnapshot } from './types'
@@ -191,5 +191,20 @@ describe('input cleaning', () => {
     expect(cleanVideoUrl('http://youtu.be/abc').ok).toBe(false)
     expect(cleanVideoUrl('javascript:alert(1)').ok).toBe(false)
     expect(cleanVideoUrl('not a url').ok).toBe(false)
+  })
+})
+
+describe('workout screen helpers', () => {
+  it('follows the plan order unless another exercise is picked, and falls back when that one is done', () => {
+    expect(targetSet(plan, [], null)).toMatchObject({ exercise: { id: 'bench' }, setNo: 1 })
+    expect(targetSet(plan, [], 'raise')).toMatchObject({ exercise: { id: 'raise' }, setNo: 1 })
+    const raiseDone = [set('raise', 1, 0, 0), set('raise', 2, 0, 0)]
+    expect(targetSet(plan, raiseDone, 'raise')).toMatchObject({ exercise: { id: 'bench' }, setNo: 1 })
+    expect(targetSet(plan, [], 'ghost')).toMatchObject({ exercise: { id: 'bench' } })
+  })
+  it('estimates the workout length including the final rest', () => {
+    // bench: 2×45 + 1×120 = 210 · เปลี่ยนท่า 120 · raise: 2×45 + 1×60 = 150 · พักสุดท้าย 60 → 540 วิ = 9 นาที
+    expect(estimateMinutes(plan.exercises, 120)).toBe(9)
+    expect(estimateMinutes([], 120)).toBe(0)
   })
 })

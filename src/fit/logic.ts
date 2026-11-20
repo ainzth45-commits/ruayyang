@@ -258,3 +258,25 @@ export function cleanVideoUrl(raw: string): { ok: true; value: string | null } |
     return { ok: false, error: 'ลิงก์ไม่ถูกต้อง' }
   }
 }
+
+/** เซ็ตที่จะทำในหน้าฝึก: ท่าที่เลือกเอง (ถ้ายังมีเซ็ตเหลือ) ไม่งั้นตามลำดับแผน */
+export function targetSet(plan: PlanSnapshot, sets: FitSet[], focusExerciseId: string | null): { exercise: PlannedExercise; setNo: number } | null {
+  const focus = focusExerciseId ? plan.exercises.find((e) => e.id === focusExerciseId) : undefined
+  if (focus) {
+    const done = new Set(setsOf(sets, focus.id).map((s) => s.setNo))
+    for (let n = 1; n <= focus.sets; n++) if (!done.has(n)) return { exercise: focus, setNo: n }
+  }
+  return nextSet(plan, sets)
+}
+
+/** เวลาฝึกโดยประมาณ (นาที): เล่นเซ็ตละ ~45 วิ + พักระหว่างเซ็ต + พักเปลี่ยนท่า */
+export function estimateMinutes(exercises: Pick<PlannedExercise, 'sets' | 'restSec'>[], transitionRestSec: number): number {
+  if (!exercises.length) return 0
+  let sec = 0
+  exercises.forEach((e, i) => {
+    sec += e.sets * 45 + Math.max(0, e.sets - 1) * e.restSec
+    if (i < exercises.length - 1) sec += transitionRestSec
+  })
+  sec += exercises[exercises.length - 1].restSec // พักสุดท้ายนับรวม (กติกาเจ้านาย)
+  return Math.max(1, Math.round(sec / 60))
+}
