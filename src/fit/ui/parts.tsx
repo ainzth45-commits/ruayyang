@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Dumbbell, Minus, Plus } from 'lucide-react'
+import { Sheet } from '../../ui/components/Sheet'
+import { splitName } from '../logic'
 import { useFit } from './FitContext'
 
 /** URL ของรูปท่า (signed URL / blob URL) จำไว้ทั้ง session กันโหลดซ้ำทุกครั้งที่เรนเดอร์ */
@@ -28,7 +30,7 @@ function useImageUrl(path: string | null): string | null {
  * รูปท่า 2 จังหวะ — มีครบสองรูปจะสลับไปมาให้ดูเหมือนขยับ
  * ยังไม่มีรูป = ช่องว่างรอใส่รูป (เจ้านายสั่งให้เว้นที่ไว้)
  */
-export function ExerciseImage({ startPath, endPath, size = 64, label }: { startPath: string | null; endPath: string | null; size?: number; label: string }) {
+export function ExerciseImage({ startPath, endPath, size = 64, label, bare = false }: { startPath: string | null; endPath: string | null; size?: number | 'fill'; label: string; bare?: boolean }) {
   const a = useImageUrl(startPath)
   const b = useImageUrl(endPath)
   const [phase, setPhase] = useState(0)
@@ -40,8 +42,8 @@ export function ExerciseImage({ startPath, endPath, size = 64, label }: { startP
   }, [both])
   const src = both ? (phase ? b : a) : a ?? b
   return (
-    <span className={`fit-img${src ? '' : ' empty'}`} style={{ width: size, height: size }} role="img" aria-label={src ? `รูปท่า ${label}` : `ยังไม่มีรูปท่า ${label}`}>
-      {src ? <img src={src} alt="" draggable={false} /> : <><Dumbbell size={Math.round(size * 0.32)} strokeWidth={1.4} /><small>รูปท่า</small></>}
+    <span className={`fit-img${src ? '' : ' is-empty'}${bare ? ' bare' : ''}`} style={size === 'fill' ? undefined : { width: size, height: size }} role="img" aria-label={src ? `รูปท่า ${label}` : `ยังไม่มีรูปท่า ${label}`}>
+      {src ? <img src={src} alt="" draggable={false} /> : <><Dumbbell size={size === 'fill' ? 56 : Math.round(size * 0.32)} strokeWidth={1.4} />{(size === 'fill' || size >= 60) && <small>รูปท่า</small>}</>}
     </span>
   )
 }
@@ -78,4 +80,26 @@ export function EmptyPlan({ onOpenPlan }: { onOpenPlan?: () => void }) {
       {onOpenPlan && <button type="button" className="btn ghost" onClick={onOpenPlan}>สร้างแผนเอง</button>}
     </div>
   )
+}
+
+/** เลือกชุดที่จะเล่นวันนี้ (เล่นแทน/ชดเชย) — ตารางสัปดาห์ไม่เลื่อน */
+export function TemplatePicker({ scheduledId, onPick, onClose }: { scheduledId: string | null; onPick: (templateId: string) => void; onClose: () => void }) {
+  const { data, busy } = useFit()
+  const templates = data?.templates ?? []
+  return (
+    <Sheet title="เลือกชุดที่จะเล่นวันนี้" onClose={onClose}>
+      <p className="muted" style={{ marginTop: 0, fontSize: 13.5 }}>ตารางสัปดาห์ไม่เลื่อน · ประวัติจะบันทึกว่าเล่นชุดอื่นแทน</p>
+      {templates.map((t) => (
+        <button key={t.id} type="button" className="btn ghost" disabled={busy} onClick={() => onPick(t.id)}>
+          {t.name}{t.id === scheduledId ? ' (ตามแผน)' : ''} · {data?.exercises.filter((e) => e.templateId === t.id).length ?? 0} ท่า
+        </button>
+      ))}
+    </Sheet>
+  )
+}
+
+/** ชื่อท่า: ภาษาอังกฤษเป็นหัว · ชื่อกล้ามเนื้อภาษาไทยเป็นบรรทัดรอง (ไม่ตัดบรรทัดกลางวงเล็บ) */
+export function ExName({ name, className }: { name: string; className?: string }) {
+  const { main, sub } = splitName(name)
+  return <span className={`fit-name${className ? ` ${className}` : ''}`}><span className="fit-name-main">{main}</span>{sub && <>{' '}<span className="fit-name-sub">{sub}</span></>}</span>
 }

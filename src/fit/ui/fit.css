@@ -8,6 +8,16 @@
 .fit-tabbar .tab[aria-current='page'] { color: var(--holo); }
 .fit-tabbar .tab[aria-current='page']::before { background: linear-gradient(135deg, #7cc7cf, #0f7f8f); }
 .fab.fit-fab { background: linear-gradient(135deg, #7cc7cf, #2a98a6 50%, #0f7f8f); color: #fff; box-shadow: 0 .5rem 1.25rem -.5rem rgba(15, 127, 143, .6), 0 0 0 5px #fff; }
+.fab.fit-fab svg { display: block; }
+/* สามเหลี่ยม Play หนักไปทางซ้าย → ขยับขวาให้ดูกึ่งกลางวงกลม */
+.fab.fit-fab .fit-play { transform: translateX(1px); }
+.fab.fit-fab.live::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid rgba(15, 127, 143, .35); animation: fit-ring 2s ease-out infinite; }
+@keyframes fit-ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+.fit-center { position: relative; display: flex; flex-direction: column; align-items: center; justify-self: center; gap: 3px; height: 100%; justify-content: center; width: 100%; }
+/* ป้ายใต้ปุ่มกลางต้องอยู่แนวเดียวกับป้ายแท็บอื่น: เว้นที่เท่าไอคอน (22px) แล้วให้ปุ่มลอยอยู่เหนือ */
+.fit-center-gap { display: block; width: 22px; height: 22px; }
+.fit-center .fab.fit-fab { position: absolute; top: -30px; left: 50%; translate: -50% 0; margin: 0; }
+.fit-center-label { font-size: 11px; font-weight: 600; color: var(--holo); }
 
 .fit-small { font-size: 12.5px; margin: 8px 4px 0; }
 .fit-link { color: var(--holo); font-family: var(--f-body); font-size: 13px; }
@@ -19,8 +29,8 @@
 /* รูปท่า / ช่องรอใส่รูป */
 .fit-img { flex: none; border-radius: 16px; overflow: hidden; display: grid; place-items: center; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
 .fit-img img { width: 100%; height: 100%; object-fit: contain; }
-.fit-img.empty { background: repeating-linear-gradient(135deg, #f7f6f3 0 6px, #f1f0ec 6px 12px); box-shadow: inset 0 0 0 1.5px #dcdad4; color: var(--dim); display: flex; flex-direction: column; gap: 2px; justify-content: center; align-items: center; }
-.fit-img.empty small { font-size: 10px; line-height: 1; }
+.fit-img.is-empty { background: repeating-linear-gradient(135deg, #f7f6f3 0 6px, #f1f0ec 6px 12px); box-shadow: inset 0 0 0 1.5px #dcdad4; color: var(--dim); display: flex; flex-direction: column; gap: 2px; justify-content: center; align-items: center; }
+.fit-img.is-empty small { font-size: 10px; line-height: 1; }
 
 /* การ์ดท่า */
 .fit-plan-list, .fit-actions { margin-top: 4px; }
@@ -70,9 +80,14 @@
 
 /* แผงบันทึกเซ็ต */
 .fit-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fit-chips.grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+.fit-chips.grid .fit-chip { min-width: 0; padding: 0 6px; }
+.fit-chip.wide { grid-column: span 2; font-size: 14px; font-weight: 500; }
 .fit-chip { min-width: 52px; height: 46px; padding: 0 14px; border-radius: 15px; background: var(--fill); font-size: 15px; font-weight: 600; color: var(--text); }
 .fit-chip[aria-pressed='true'] { background: #141416; color: #fff; }
-.fit-reps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+/* จำนวนครั้ง: แถวละ 4 แถวสุดท้ายจัดกลาง ไม่เหลือเศษชิดซ้าย */
+.fit-reps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fit-reps .fit-rep { flex: 0 0 calc((100% - 24px) / 4); }
 .fit-rep { height: 56px; border-radius: 16px; background: var(--fill); font-size: 19px; font-weight: 600; color: var(--muted); }
 .fit-rep.target { background: var(--holo-soft); color: var(--holo); box-shadow: inset 0 0 0 1.5px #b9dfe3; }
 .fit-rep[aria-pressed='true'] { background: linear-gradient(135deg, #7cc7cf, #0f7f8f); color: #fff; }
@@ -94,26 +109,12 @@
 .fit-restbar .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ecd29b, #0f7f8f); transform-origin: left; transition: transform .25s linear; }
 html.kb-open .fit-restbar { display: none; }
 
-/* นาฬิกาพักเต็มจอ */
-.fit-timer { position: fixed; inset: 0; z-index: 80; background: radial-gradient(500px 420px at 50% 30%, #1d2a2c 0%, #111214 65%); color: #fff; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 10px) 0 calc(var(--safe-b) + 16px); animation: rise .25s ease-out both; overflow-y: auto; }
-.fit-timer-top { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; color: #a7a7ae; font-size: 13px; max-width: 520px; width: 100%; margin: 0 auto; }
-.fit-timer-top b { color: #fff; font-family: var(--f-head); font-size: 15px; }
-.fit-timer-top .num { min-width: 44px; text-align: right; }
-.fit-timer-x { width: 44px; height: 44px; border-radius: 14px; background: #232327; color: #fff; display: grid; place-items: center; }
-.fit-timer-ring { position: relative; width: min(72vw, 290px); aspect-ratio: 1; margin: 28px auto 20px; }
-.fit-timer-ring svg { width: 100%; height: 100%; }
-.fit-timer-center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
-.fit-timer-center .big { font-size: clamp(56px, 18vw, 76px); font-weight: 600; line-height: 1; letter-spacing: .02em; }
-.fit-timer-center small { display: block; font-size: 12px; letter-spacing: .3em; color: var(--gold-3); font-family: var(--f-tech); margin-top: 8px; }
-.fit-timer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 22px; max-width: 520px; width: 100%; margin: 0 auto; }
+/* ปุ่มพัก (ใช้ในหน้าฝึก) */
+@keyframes fit-pulse { 50% { transform: scale(1.04); } }
+.fit-timer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fit-timer-btns button { height: 58px; border-radius: 18px; background: #232327; font-size: 16px; color: #fff; }
 .fit-timer-btns button.skip { grid-column: span 2; background: var(--gold-grad); color: #1d1406; font-weight: 600; box-shadow: var(--glow); }
 .fit-timer-btns button:disabled { opacity: .5; }
-.fit-timer-next { margin: 18px auto 0; border-radius: 20px; background: rgba(255, 255, 255, .06); padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); width: calc(100% - 44px); max-width: 476px; }
-.fit-timer-next small { color: #a7a7ae; font-size: 11.5px; display: block; }
-.fit-timer-next b { font-family: var(--f-head); font-size: 14.5px; font-weight: 600; }
-.fit-timer-next .num { font-size: 16px; color: var(--gold-3); white-space: nowrap; }
-.fit-timer-note { text-align: center; color: #8d8d94; font-size: 11.5px; margin: 14px 22px 0; }
 
 /* แผน */
 .fit-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
@@ -129,8 +130,9 @@ html.kb-open .fit-restbar { display: none; }
 .fit-plan-text b { font-family: var(--f-head); font-weight: 600; font-size: 14.5px; color: var(--head); }
 .fit-plan-text small { font-size: 12px; color: var(--muted); }
 .fit-order { display: flex; flex-direction: column; gap: 2px; }
-.fit-order button { width: 34px; height: 28px; border-radius: 10px; background: var(--fill); color: var(--muted); display: grid; place-items: center; }
-.fit-order button:disabled { opacity: .3; }
+.fit-order button { width: 32px; height: 26px; border-radius: 9px; background: transparent; color: var(--dim); display: grid; place-items: center; }
+.fit-order button:not(:disabled):active { background: var(--fill); }
+.fit-order button:disabled { opacity: .25; }
 .fit-add-row { width: 100%; height: 50px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--holo); font-size: 14px; }
 .fit-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .fit-step { background: var(--fill); border-radius: 18px; padding: 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
@@ -156,7 +158,7 @@ html.kb-open .fit-restbar { display: none; }
 .fit-ring b { font-size: 16px; font-weight: 600; }
 .fit-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
 .fit-cal .h { font-size: 11px; color: var(--dim); padding-bottom: 2px; }
-.fit-cal .d { height: 44px; border-radius: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: var(--text); background: var(--fill); position: relative; }
+.fit-cal .d { height: 44px; border-radius: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: var(--text); background: #fff; box-shadow: inset 0 0 0 1px var(--line); position: relative; }
 .fit-cal .d i { width: 6px; height: 6px; border-radius: 50%; margin-top: 3px; background: transparent; }
 .fit-cal .d.full { background: var(--holo-soft); } .fit-cal .d.full i { background: var(--holo); }
 .fit-cal .d.partial { background: #fbf1dc; } .fit-cal .d.partial i { background: var(--gold); }
@@ -166,7 +168,7 @@ html.kb-open .fit-restbar { display: none; }
 .fit-cal .d.today { background: #fff; box-shadow: inset 0 0 0 1.5px var(--holo); }
 .fit-cal .d.is-today { box-shadow: inset 0 0 0 2px var(--gold); }
 .fit-cal .d.swapped::after { content: ''; position: absolute; top: 5px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: #6b5bd2; }
-.fit-cal .d.none { background: #fff; color: var(--dim); }
+.fit-cal .d.none { color: #c4c4ca; box-shadow: inset 0 0 0 1px #f0efeb; }
 .fit-cal .d.out { opacity: .35; }
 .fit-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--muted); margin: 10px 2px 0; }
 .fit-legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -179,5 +181,165 @@ html.kb-open .fit-restbar { display: none; }
 .fit-day-row span { font-size: 13px; color: var(--gold-2); }
 
 @media (prefers-reduced-motion: reduce) {
-  .fit-timer, .fit-restbar { animation: none; }
+  .fit-restbar { animation: none; }
 }
+
+/* ---------- หน้าวันนี้ (ดูอย่างเดียว) ---------- */
+.fit-weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: -4px 0 14px; }
+.fit-wday { border-radius: 14px; padding: 7px 2px 6px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; line-height: 1.15; min-width: 0; }
+.fit-wday small { font-size: 10.5px; color: var(--dim); }
+.fit-wday b { font-size: 15px; font-weight: 600; color: var(--head); margin: 1px 0; }
+.fit-wday span { font-size: 9.5px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.fit-wday:not(.off) span { color: var(--holo); font-weight: 600; }
+.fit-wday.off { background: var(--fill); box-shadow: none; }
+.fit-wday.off span { color: var(--dim); }
+.fit-wday.is-today { background: linear-gradient(160deg, #7cc7cf, #0f7f8f); box-shadow: 0 .4rem 1rem -.5rem rgba(15, 127, 143, .7); }
+.fit-wday.is-today small, .fit-wday.is-today b, .fit-wday.is-today span { color: #fff; }
+
+.fit-hero { border-radius: 28px; padding: 18px 18px 14px; color: #fff; background: radial-gradient(420px 220px at 100% 0%, rgba(236, 210, 155, .35), transparent 60%), linear-gradient(150deg, #13707d, #0b4f59); box-shadow: 0 1.25rem 2.5rem -1.5rem rgba(11, 79, 89, .75); }
+.fit-hero.rest { background: radial-gradient(420px 220px at 100% 0%, rgba(236, 210, 155, .35), transparent 60%), linear-gradient(150deg, #5b6470, #3a4049); }
+.fit-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.fit-hero-top small { font-size: 12px; color: rgba(255, 255, 255, .7); letter-spacing: .04em; }
+.fit-hero-top h2 { margin: 2px 0 0; font-family: var(--f-head); font-size: 30px; line-height: 1.1; }
+.fit-hero-tag { display: inline-block; font-style: normal; font-size: 11px; background: rgba(255, 255, 255, .16); border-radius: 99px; padding: 2px 9px; margin-top: 6px; }
+.fit-hero-ring { position: relative; width: 56px; height: 56px; flex: none; display: grid; place-items: center; }
+.fit-hero-ring svg { position: absolute; inset: 0; }
+.fit-hero-ring b { font-size: 13px; font-weight: 600; }
+.fit-hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.fit-hero-stats div { background: rgba(255, 255, 255, .1); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; }
+.fit-hero-stats b { font-size: 22px; font-weight: 600; line-height: 1.1; }
+.fit-hero-stats small { font-size: 11.5px; color: rgba(255, 255, 255, .72); }
+.fit-hero-rest { margin: 12px 0 0; color: rgba(255, 255, 255, .85); }
+.fit-hero-hint { margin: 12px 0 0; font-size: 12.5px; color: var(--gold-3); }
+.btn.fit-swap { margin-top: 12px; height: 50px; font-size: 14.5px; }
+
+.fit-program { display: flex; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px; }
+.fit-program.complete { background: var(--holo-soft); border-color: #cfe7ea; box-shadow: none; }
+.fit-program .fit-img { border-radius: 18px; }
+.fit-program-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fit-program-no { font-size: 11px; color: var(--holo); letter-spacing: .12em; }
+.fit-program-name { font-family: var(--f-head); font-weight: 600; font-size: 15px; line-height: 1.3; color: var(--head); }
+.fit-program-meta { font-size: 12.5px; color: var(--muted); }
+.fit-program-meta b { color: var(--head); font-weight: 600; }
+.fit-program-done { font-size: 12px; color: var(--gold-2); display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; }
+.fit-program-done.ok { color: var(--holo); font-weight: 600; }
+.fit-program .fit-prev { margin: 2px 0 0; }
+.fit-program .fit-note { margin: 6px 0 0; }
+.fit-program-tools { display: flex; gap: 6px; margin-top: 8px; }
+
+/* ---------- หน้าฝึก (ปุ่มกลาง) ---------- */
+/* เหนือเมนูล่าง (30) แต่ใต้แผ่น/sheet (50) — แผ่นเลือกท่า/แก้เซ็ตต้องเปิดทับหน้าฝึกได้ */
+.fit-work { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: #fbfbf9; color: var(--text); padding-top: var(--safe-t); animation: fit-up .28s cubic-bezier(.2, .8, .2, 1) both; transition: background .45s, color .45s; }
+.fit-work.rest { background: radial-gradient(520px 440px at 50% 32%, #1d2a2c 0%, #111214 66%); color: #fff; }
+@keyframes fit-up { from { transform: translateY(24px); opacity: 0; } }
+.fit-work-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px 8px; max-width: 560px; width: 100%; margin: 0 auto; }
+.fit-work-x { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--text); flex: none; }
+.fit-work.rest .fit-work-x { background: #232327; box-shadow: none; color: #fff; }
+.fit-work-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.fit-work-title b { font-family: var(--f-head); font-size: 16px; }
+.fit-work-title span { font-size: 12px; color: var(--muted); }
+.fit-work.rest .fit-work-title span { color: #a7a7ae; }
+.fit-work-clock { text-align: right; line-height: 1.1; }
+.fit-work-clock small { display: block; font-size: 10.5px; color: var(--muted); }
+.fit-work-clock b { font-size: 22px; font-weight: 600; color: var(--holo); }
+.fit-work.rest .fit-work-clock b { color: #8fd3db; }
+.fit-work-progress { flex: none; height: 3px; background: var(--fill-2); margin: 0 16px; border-radius: 3px; overflow: hidden; max-width: 528px; width: calc(100% - 32px); align-self: center; }
+.fit-work.rest .fit-work-progress { background: #26282c; }
+.fit-work-progress i { display: block; height: 100%; background: linear-gradient(90deg, #ecd29b, #0f7f8f); transform-origin: left; transition: transform .4s; }
+.fit-work-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 18px; max-width: 560px; width: 100%; margin: 0 auto; }
+.fit-work-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px calc(var(--safe-b) + 12px); border-top: 1px solid var(--line); background: rgba(255, 255, 255, .92); max-width: 100%; }
+.fit-work.rest .fit-work-foot { background: rgba(17, 18, 20, .9); border-color: #26282c; }
+.fit-work.rest .fit-work-foot .fit-tool { background: #232327; border-color: #2e3035; color: #8fd3db; }
+.fit-work-foot .fit-tool { height: 40px; }
+.fit-work-foot .btn { font-family: var(--f-body); font-weight: 600; }
+.fit-work-foot .btn.danger { height: 40px; width: auto; padding: 0 14px; font-size: 13px; border-radius: 12px; margin: 0; }
+.fit-work.rest .fit-work-foot .btn.danger { background: #232327; border-color: #3a2a2e; }
+.fit-work-foot .btn.primary { height: 54px; }
+.fit-tool[aria-pressed='false'] { color: var(--dim); }
+
+.fit-step-set { animation: fit-in .35s ease-out both; }
+@keyframes fit-in { from { opacity: 0; transform: translateX(18px); } }
+.fit-stage { display: grid; place-items: center; background: #fff; border-radius: 28px; padding: 10px; box-shadow: var(--shadow-lg); border: 1px solid var(--line); }
+.fit-stage .fit-img { width: min(100%, 300px) !important; height: auto !important; aspect-ratio: 1; box-shadow: none; border-radius: 22px; }
+.fit-stage .fit-img.is-empty { box-shadow: inset 0 0 0 1.5px #dcdad4; }
+.fit-stage .fit-img.is-empty small { font-size: 13px; }
+.fit-work-name { font-family: var(--f-head); font-size: 22px; line-height: 1.25; margin: 16px 0 2px; color: var(--head); }
+.fit-work-meta { margin: 0; font-size: 14px; color: var(--muted); }
+.fit-work-meta b { color: var(--holo); font-size: 16px; }
+.fit-step-set .fit-prev-line { margin-top: 6px; }
+.fit-chips.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.fit-chips.scroll::-webkit-scrollbar { display: none; }
+.fit-chips.scroll .fit-chip { flex: none; }
+.fit-done-sets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 16px; }
+.fit-done-sets small { width: 100%; font-size: 12px; color: var(--muted); }
+.fit-done-chip { height: 34px; padding: 0 12px; border-radius: 11px; background: var(--holo-soft); color: var(--holo); font-size: 13px; font-weight: 600; }
+
+/* หน้าพัก: ป้าย → วงนับถอยหลัง (กลางพื้นที่ว่าง) → ท่าต่อไป → ปุ่ม (ล่างสุด ใกล้นิ้วโป้ง) */
+.fit-work.rest .fit-work-body { display: flex; flex-direction: column; }
+.fit-step-rest { flex: 1; display: flex; flex-direction: column; text-align: center; animation: fit-in .35s ease-out both; min-height: 100%; }
+.fit-step-rest .fit-timer-btns { margin-top: 14px; }
+/* เวลาพัก: ตัวเลขใหญ่ด้านบน + แถบเวลา */
+.fit-rest-clock { display: flex; flex-direction: column; align-items: center; }
+.fit-rest-clock small { color: var(--gold-3); font-size: 13.5px; font-weight: 600; letter-spacing: .02em; }
+.fit-rest-clock b { font-size: clamp(64px, 20vw, 88px); font-weight: 600; line-height: 1.05; letter-spacing: .02em; transition: color .2s; }
+.fit-rest-clock.urgent b { color: var(--gold-3); animation: fit-pulse 1s ease-in-out infinite; }
+.fit-rest-bar { width: 100%; height: 6px; border-radius: 6px; background: #26282c; overflow: hidden; margin-top: 8px; }
+.fit-rest-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ecd29b, #c79b4c 55%, #2a98a6); transform-origin: left; transition: transform .25s linear; }
+/* ท่าต่อไป: รูปตัดพื้นหลังใหญ่ๆ บนพื้นมืด */
+.fit-rest-next { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; margin-top: 14px; }
+.fit-rest-tag { font-size: 11.5px; letter-spacing: .08em; color: #8fd3db; background: rgba(15, 127, 143, .18); border-radius: 99px; padding: 3px 12px; }
+.fit-rest-figure { flex: 1 1 0; min-height: 140px; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; margin: 6px 0; }
+.fit-rest-figure::before { content: ''; position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(42, 152, 166, .28), transparent 66%); }
+/* รูปพอดีพื้นที่ที่เหลือ (ไม่ทับชื่อท่า): สูงเต็มกล่อง กว้างเท่ากัน แต่ไม่เกินความกว้างจอ */
+.fit-rest-figure .fit-img { position: relative; height: 100%; width: auto; max-width: 100%; aspect-ratio: 1; }
+.fit-rest-next h3 { margin: 0; font-family: var(--f-head); font-size: 19px; line-height: 1.25; }
+.fit-rest-next p { margin: 4px 0 0; color: var(--gold-3); font-size: 14px; }
+.fit-rest-last { margin: 16px 0 0; color: #a7a7ae; font-size: 13.5px; }
+.fit-rest-kind { margin: 4px 0 8px; color: var(--gold-3); font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+
+/* พักหมด: ปาดสีทั้งจอ (เขียว→ทอง) พร้อมเสียงยาว แล้วขึ้นเซ็ตต่อไป */
+.fit-sweep { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: linear-gradient(100deg, transparent 0%, rgba(15, 127, 143, .85) 30%, rgba(236, 210, 155, .9) 55%, transparent 80%); background-size: 250% 100%; animation: fit-sweep 1.05s cubic-bezier(.4, 0, .2, 1) both; mix-blend-mode: multiply; }
+@keyframes fit-sweep { from { background-position: 120% 0; opacity: 1; } 85% { opacity: 1; } to { background-position: -120% 0; opacity: 0; } }
+
+.fit-step-done { text-align: center; padding-top: 12px; animation: fit-in .35s ease-out both; }
+.fit-done-badge { width: 84px; height: 84px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; background: linear-gradient(135deg, #7cc7cf, #0f7f8f); box-shadow: 0 1rem 2rem -1rem rgba(15, 127, 143, .8); }
+.fit-step-done h2 { font-family: var(--f-head); font-size: 24px; margin: 14px 0 12px; color: var(--head); }
+.fit-done-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fit-done-stats div { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 12px; box-shadow: var(--shadow); }
+.fit-done-stats small { display: block; font-size: 12px; color: var(--muted); }
+.fit-done-stats b { font-size: 26px; font-weight: 600; color: var(--holo); }
+.fit-done-list { text-align: left; margin-top: 16px; background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 4px 16px; }
+.fit-done-list div { display: flex; flex-direction: column; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fit-done-list div:last-child { border-bottom: 0; }
+.fit-done-list b { font-family: var(--f-head); font-size: 14px; font-weight: 600; }
+.fit-done-list span { font-size: 13px; color: var(--gold-2); }
+
+.fit-pick-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.fit-pick-row > span:not(.fit-img) { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.fit-pick-row b { font-family: var(--f-head); font-weight: 600; font-size: 14.5px; }
+.fit-pick-row small { color: var(--muted); font-size: 12px; }
+.fit-pick-row svg { color: var(--holo); }
+.fit-pick-row:disabled { opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .fit-work, .fit-step-set, .fit-step-rest, .fit-step-done { animation: none; }
+  .fit-sweep { animation-duration: .01s; }
+  .fab.fit-fab.live::before, .fit-rest-clock.urgent b { animation: none; }
+}
+
+/* ชื่อท่า: อังกฤษเป็นหัว · ไทย (กล้ามเนื้อ) บรรทัดรอง */
+.fit-name { display: flex; flex-direction: column; min-width: 0; }
+.fit-name-main { overflow-wrap: anywhere; }
+.fit-name-sub { font-family: var(--f-body); font-weight: 400; font-size: 12.5px; color: var(--muted); line-height: 1.3; margin-top: 1px; }
+.fit-work.rest .fit-name-sub { color: #8d8d94; }
+h3.fit-program-name { margin: 2px 0 4px; font-size: 15.5px; }
+.fit-work-name .fit-name-sub { font-size: 14px; margin-top: 2px; }
+.fit-program-tools { gap: 14px; margin-top: 6px; }
+.fit-link-btn { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--holo); text-decoration: none; padding: 4px 0; font-weight: 600; }
+.fit-plan-text .fit-name-sub { font-size: 11.5px; }
+
+/* รูปท่าแบบตัดพื้นหลัง (ไม่มีกรอบ/พื้น) */
+.fit-img.bare { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.fit-img.bare img { filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .35)); }
+.fit-img.bare.is-empty { background: none; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .1); border-radius: 28px; color: #5d6066; }
+.fit-swap-row { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fit-swap-row .btn { width: 100%; }

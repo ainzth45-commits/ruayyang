@@ -162,7 +162,8 @@ export class LocalFitRepo implements FitRepo {
   }
 
   async uploadImage(file: Blob) {
-    const path = `local/exercises/${newId()}.jpg`
+    const ext = ({ 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[file.type] ?? 'jpg'
+    const path = `local/exercises/${newId()}.${ext}`
     await this.images.put(path, file)
     return path
   }

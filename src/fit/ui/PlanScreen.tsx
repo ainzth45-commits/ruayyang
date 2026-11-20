@@ -2,11 +2,11 @@ import { useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { ConfirmButton, Sheet } from '../../ui/components/Sheet'
-import { compressImage } from '../../ocr/image'
+import { resizeKeepAlpha } from '../../ocr/image'
 import { cleanVideoUrl, formatClock, formatKg, repsLabel } from '../logic'
 import { WEEKDAYS, type FitExercise, type FitTemplate, type NewFitExercise, type Weekday } from '../types'
 import { useFit } from './FitContext'
-import { EmptyPlan, ExerciseImage, Stepper } from './parts'
+import { EmptyPlan, ExerciseImage, ExName, Stepper } from './parts'
 
 const SHORT = ['', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา']
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024
@@ -58,7 +58,7 @@ export function PlanScreen() {
                 <div key={e.id} className="fit-plan-row">
                   <button type="button" className="fit-plan-main" onClick={() => setExerciseEdit({ id: e.id, templateId: t.id })}>
                     <ExerciseImage startPath={e.imageStartPath} endPath={e.imageEndPath} label={e.name} size={44} />
-                    <span className="fit-plan-text"><b>{e.name}</b><small>{e.sets} × {repsLabel(e)}{e.weightG !== null ? ` · ${formatKg(e.weightG)} กก.` : ''} · พัก {formatClock(e.restSec)}</small></span>
+                    <span className="fit-plan-text"><b><ExName name={e.name} /></b><small>{e.sets} × {repsLabel(e)}{e.weightG !== null ? ` · ${formatKg(e.weightG)} กก.` : ''} · พัก {formatClock(e.restSec)}</small></span>
                   </button>
                   <span className="fit-order">
                     <button type="button" aria-label={`เลื่อน ${e.name} ขึ้น`} disabled={busy || i === 0} onClick={() => void move(list, i, -1)}><ChevronUp size={16} /></button>
@@ -155,9 +155,9 @@ function ExerciseSheet({ target, onClose }: { target: { id?: string; templateId:
       </div>
       <div className="switch"><span>นับครั้งต่อข้าง (เช่น One-Arm Row)</span><button type="button" className="toggle" role="switch" aria-checked={form.perSide} aria-label="นับครั้งต่อข้าง" onClick={() => set('perSide', !form.perSide)} /></div>
       <div className="fit-label">น้ำหนักตั้งต้น (กก.) — ตอนเล่นเปลี่ยนได้ทุกเซ็ต</div>
-      <div className="fit-chips">
+      <div className="fit-chips grid">
         {weights.map((g) => <button key={g} type="button" className="fit-chip num" aria-pressed={form.weightG === g} onClick={() => set('weightG', g)}>{formatKg(g)}</button>)}
-        <button type="button" className="fit-chip" aria-pressed={form.weightG === null} onClick={() => set('weightG', null)}>ยังไม่ระบุ</button>
+        <button type="button" className="fit-chip wide" aria-pressed={form.weightG === null} onClick={() => set('weightG', null)}>ยังไม่ระบุ</button>
       </div>
       <label className="field" style={{ marginTop: 12 }}><span>ลิงก์ดูท่า (YouTube) — ไม่บังคับ</span>
         <input className={`input${err ? ' err' : ''}`} inputMode="url" maxLength={500} value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://youtu.be/…" />
@@ -207,7 +207,7 @@ function ImageSlot({ exercise, slot, label }: { exercise: FitExercise; slot: 'im
     const uploaded = await act(async () => {
       if (!file.type.startsWith('image/') && !/\.(heic|heif|jpe?g|png|webp)$/i.test(file.name)) throw new Error('ไฟล์นี้ไม่ใช่รูปภาพ')
       if (file.size > MAX_IMAGE_BYTES) throw new Error('รูปใหญ่เกิน 20MB')
-      return repo.uploadImage(await compressImage(file, 1024, 0.85))
+      return repo.uploadImage(await resizeKeepAlpha(file, 1024))
     })
     if (!uploaded) return
     // ผูกกับท่าไม่สำเร็จ → ลบรูปที่เพิ่งอัป ไม่ให้ค้างใน storage
