@@ -1,7 +1,7 @@
 // เสียงในแอป — สังเคราะห์ด้วย Web Audio (ไม่มีไฟล์เสียง/ลิขสิทธิ์) เสียงเบา สั้น เฉพาะจังหวะสำคัญ
 // iOS: ใช้ audioSession "ambient" → ปิดเสียงตามสวิตช์เงียบ และไม่ตัดเพลงที่ฟังอยู่
 
-export type SoundName = 'coin' | 'stash' | 'kaching' | 'scan' | 'save' | 'pop' | 'delete' | 'warn' | 'error' | 'welcome' | 'rest'
+export type SoundName = 'coin' | 'stash' | 'kaching' | 'scan' | 'save' | 'pop' | 'delete' | 'warn' | 'error' | 'welcome' | 'rest' | 'tick' | 'tickHi'
 
 type Build = (ctx: BaseAudioContext, out: AudioNode, t: number) => number // คืนความยาว (วินาที)
 
@@ -102,13 +102,21 @@ const SOUNDS: Record<SoundName, Build> = {
     tone(c, out, { f: 196, f2: 165, t: t + 0.17, dur: 0.22, gain: 0.12, type: 'triangle' })
     return 0.42
   },
-  // โหมดฟิต: หมดเวลาพัก — ระฆังสามจังหวะ ดังกว่าเสียงอื่นเพราะอาจวางเครื่องห่างตัว
+  // โหมดฟิต: หมดเวลาพัก — เสียง "ปี๊ด" ลากยาว ดังกว่าเสียงอื่นเพราะอาจวางเครื่องห่างตัว
   rest: (c, out, t) => {
-    ;[0, 0.22, 0.44].forEach((d, i) => {
-      tone(c, out, { f: i === 2 ? 1318.5 : 987.8, t: t + d, dur: i === 2 ? 0.6 : 0.18, gain: 0.2, type: 'triangle', attack: 0.003 })
-      tone(c, out, { f: i === 2 ? 2637 : 1975.5, t: t + d, dur: 0.2, gain: 0.05 })
-    })
-    return 1.1
+    tone(c, out, { f: 1046.5, t, dur: 1.4, gain: 0.22, type: 'triangle', attack: 0.01 })
+    tone(c, out, { f: 2093, t, dur: 1.2, gain: 0.05, attack: 0.01 })
+    return 1.45
+  },
+  // โหมดฟิต: นับถอยหลังระหว่างพัก ทุกวินาที (ติ๊กเบาๆ)
+  tick: (c, out, t) => {
+    tone(c, out, { f: 1760, t, dur: 0.035, gain: 0.05, type: 'square', attack: 0.001 })
+    return 0.05
+  },
+  // 3 วินาทีสุดท้าย: ติ๊กสูงและดังขึ้น เตรียมตัว
+  tickHi: (c, out, t) => {
+    tone(c, out, { f: 1318.5, t, dur: 0.12, gain: 0.14, type: 'triangle', attack: 0.002 })
+    return 0.14
   },
   // ล็อกอินสำเร็จ: อาร์เปจจิโอ C–E–G
   welcome: (c, out, t) => {

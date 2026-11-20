@@ -4,6 +4,7 @@ import type { DateKey } from '../../domain/types'
 import { useApp } from '../../ui/store'
 import { play } from '../../ui/sound'
 import { activeRest, DEFAULT_SETTINGS, emptySchedule, resolveEnd, restAfter, snapshotPlan, sortExercises, sortTemplates } from '../logic'
+import { getTodayPick, isTickOn, setTodayPick } from '../prefs'
 import type { FitRepo } from '../repo'
 import type { FitExercise, FitSchedule, FitSession, FitSet, FitSettings, FitTemplate, Grams } from '../types'
 
@@ -28,10 +29,15 @@ interface Ctx {
   data: FitData | null
   now: number
   busy: boolean
+  /** ชุดที่เลือกเล่นแทนวันนี้ (ยังไม่เริ่มฝึก) — null = ตามแผน */
+  todayPick: string | null
+  pickToday: (templateId: string | null) => void
+  /** เวลาที่พักเพิ่งหมดเอง (ไม่ใช่กดข้าม) — หน้าฝึกใช้เล่นแอนิเมชันเปลี่ยนสี */
+  restDoneAt: number | null
   reload: () => Promise<void>
   /** ห่อ action: กันกดซ้ำ · toast error · โหลดใหม่ */
   act: <T>(fn: () => Promise<T>, okText?: string) => Promise<T | undefined>
-  start: (templateId: string) => Promise<void>
+  start: (templateId: string) => Promise<boolean>
   cancel: () => Promise<void>
   logSet: (exerciseId: string, setNo: number, reps: number, weightG: Grams | null) => Promise<void>
   deleteSet: (id: string) => Promise<void>
@@ -53,6 +59,13 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
   const [data, setData] = useState<FitData | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
+  const [restDoneAt, setRestDoneAt] = useState<number | null>(null)
+  // ชุดที่เลือกเล่นแทนวันนี้: จำในหน่วยความจำ (ใช้ได้แม้ storage ใช้ไม่ได้) + บันทึกลงเครื่องถ้าทำได้
+  const [pick, setPick] = useState<{ date: string; templateId: string } | null>(() => {
+    const today = bangkokToday()
+    const id = getTodayPick(today)
+    return id ? { date: today, templateId: id } : null
+  })
   const busyRef = useRef(false)
   const dataRef = useRef<FitData | null>(null)
   dataRef.current = data
@@ -121,6 +134,7 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
   const sets = data?.sets
   const ticking = !!session && !session.endedAt
   const restWas = useRef<number | null>(null)
+  const lastSec = useRef<number | null>(null)
   const ending = useRef(false)
   useEffect(() => {
     if (!ticking) { restWas.current = null; return }
@@ -132,8 +146,15 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
     const rest = activeRest(session, sets, now)
     const prevUntil = restWas.current
     restWas.current = rest?.untilMs ?? null
-    // พักเพิ่งหมดตอนแอปเปิดอยู่ (ไม่ใช่กลับมาเปิดทีหลังเป็นนาที) → ระฆัง
-    if (prevUntil !== null && !rest && now - prevUntil < 3000 && now >= prevUntil) play('rest')
+    // นับถอยหลังด้วยเสียงทุกวินาที (3 วิสุดท้ายเสียงสูง) — เฉพาะตอนแอปเปิดอยู่
+    const sec = rest ? Math.ceil((rest.untilMs - now) / 1000) : null
+    if (sec !== null && lastSec.current !== null && sec !== lastSec.current && sec > 0 && document.visibilityState === 'visible' && isTickOn()) play(sec <= 3 ? 'tickHi' : 'tick')
+    lastSec.current = sec
+    // พักเพิ่งหมดเองตอนแอปเปิดอยู่ (ไม่ใช่กดข้าม/กลับมาเปิดทีหลังเป็นนาที) → เสียงยาว + สัญญาณให้หน้าฝึกเปลี่ยนสี
+    if (prevUntil !== null && !rest && now - prevUntil < 3000 && now >= prevUntil) {
+      play('rest')
+      setRestDoneAt(now)
+    }
     const end = resolveEnd(session, sets, now)
     if (end && !ending.current) {
       ending.current = true
@@ -141,16 +162,17 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
     }
   }, [now, session, sets, repo, reload, toast])
 
-  const start = (templateId: string) => act(async () => {
+  const start = async (templateId: string) => (await act(async () => {
     const d = dataRef.current
-    if (!d) return
+    if (!d) return false
     const template = d.templates.find((t) => t.id === templateId)
     if (!template) throw new Error('ไม่พบชุดท่านี้')
     const list = d.exercises.filter((e) => e.templateId === templateId)
     if (!list.length) throw new Error('ชุดนี้ยังไม่มีท่า เพิ่มท่าในหน้าแผนก่อน')
     await repo.startSession({ date: bangkokToday(), templateId, plan: snapshotPlan(template, list), startedAt: new Date().toISOString() })
     play('save')
-  })
+    return true
+  })) === true
 
   const cancel = () => act(async () => {
     const d = dataRef.current
@@ -206,8 +228,17 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
     play('kaching')
   })
 
+  // ชุดที่เลือกไว้ต้องยังมีอยู่จริง (ถูกลบไปแล้ว = กลับไปตามแผน)
+  const rawPick = data && pick?.date === data.today ? pick.templateId : null
+  const todayPick = rawPick && data?.templates.some((t) => t.id === rawPick) ? rawPick : null
+  const pickToday = (templateId: string | null) => {
+    if (!data) return
+    setTodayPick(data.today, templateId)
+    setPick(templateId ? { date: data.today, templateId } : null)
+  }
+
   return (
-    <C.Provider value={{ repo, data, now, busy, reload, act, start, cancel, logSet, deleteSet, shiftRest, skipRest, finish }}>
+    <C.Provider value={{ repo, data, now, busy, restDoneAt, todayPick, pickToday, reload, act, start, cancel, logSet, deleteSet, shiftRest, skipRest, finish }}>
       {children}
     </C.Provider>
   )

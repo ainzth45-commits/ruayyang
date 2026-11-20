@@ -5,7 +5,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('sound', () => {
   it('has every sound the UI uses', () => {
-    expect([...SOUND_NAMES].sort()).toEqual(['coin', 'delete', 'error', 'kaching', 'pop', 'rest', 'save', 'scan', 'stash', 'warn', 'welcome'])
+    expect([...SOUND_NAMES].sort()).toEqual(['coin', 'delete', 'error', 'kaching', 'pop', 'rest', 'save', 'scan', 'stash', 'tick', 'tickHi', 'warn', 'welcome'])
   })
 
   it('preference persists and defaults to on', () => {
