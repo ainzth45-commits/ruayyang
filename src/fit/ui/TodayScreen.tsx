@@ -122,7 +122,7 @@ export function TodayScreen({ onOpenPlan }: { onOpenPlan: () => void }) {
             {prev.length > 0 && <p className="fit-prev">ครั้งก่อน {prevLine(prev)}</p>}
             {(info?.note || info?.videoUrl || info) && (
               <div className="fit-ex-tools">
-                {info?.note && <p className="fit-note">📝 {info.note}</p>}
+                {info?.note && <p className="fit-note"><NotebookPen size={13} aria-hidden />{info.note}</p>}
                 <div>
                   {info?.videoUrl && <a className="fit-tool" href={info.videoUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />ดูท่า</a>}
                   {info && <button type="button" className="fit-tool" onClick={() => setNoteFor(info)}><NotebookPen size={14} />{info.note ? 'แก้โน้ต' : 'โน้ต'}</button>}

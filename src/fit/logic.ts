@@ -1,5 +1,5 @@
 // ตรรกะโหมดฟิตแบบ pure function (ไม่มี I/O) — ทดสอบได้ทั้งหมดใน logic.test.ts
-import { addDays } from '../domain/month'
+import { addDays, bangkokToday } from '../domain/month'
 import type { DateKey } from '../domain/types'
 import { WEEKDAYS, type FitExercise, type FitSchedule, type FitSession, type FitSet, type FitSettings, type FitTemplate, type Grams, type PlannedExercise, type PlanSnapshot, type Weekday } from './types'
 
@@ -172,7 +172,19 @@ export function defaultWeight(exercise: PlannedExercise, setNo: number, todaySet
   return exercise.weightG
 }
 
-export type DayKind = 'full' | 'partial' | 'missed' | 'rest' | 'today' | 'upcoming'
+/**
+ * วันเริ่มใช้แผน = วันที่สร้างชุดท่าแรก หรือวันที่มีการฝึกครั้งแรก (อันไหนก่อน) ตามเวลาไทย
+ * วันก่อนหน้านั้นยังไม่มีแผน จึงไม่นับว่า "ไม่ได้ฝึก"
+ */
+export function planStart(templates: Pick<FitTemplate, 'createdAt'>[], sessions: Pick<FitSession, 'date'>[]): DateKey | null {
+  const days = [
+    ...templates.map((t) => Date.parse(t.createdAt)).filter((v) => Number.isFinite(v)).map((v) => bangkokToday(new Date(v))),
+    ...sessions.map((s) => s.date),
+  ]
+  return days.length ? days.reduce((a, b) => (b < a ? b : a)) : null
+}
+
+export type DayKind = 'full' | 'partial' | 'missed' | 'rest' | 'today' | 'upcoming' | 'none'
 export interface DayStatus { kind: DayKind; scheduledTemplateId: string | null; swapped: boolean }
 
 /**
@@ -180,8 +192,9 @@ export interface DayStatus { kind: DayKind; scheduledTemplateId: string | null; 
  * full = ครบตามแผน · partial = ทำบางส่วน · missed = วันฝึกที่ไม่ได้ทำ · rest = วันพัก
  * swapped = วันนั้นเล่นชุดอื่นแทน/ชดเชยในวันพัก (ตารางสัปดาห์ไม่เลื่อน)
  */
-export function dayStatus(date: DateKey, today: DateKey, schedule: FitSchedule, session: FitSession | undefined, sets: FitSet[]): DayStatus {
+export function dayStatus(date: DateKey, today: DateKey, schedule: FitSchedule, session: FitSession | undefined, sets: FitSet[], since: DateKey | null = null): DayStatus {
   const scheduledTemplateId = schedule[weekdayOf(date)]
+  if (!session && (since === null || date < since)) return { kind: 'none', scheduledTemplateId, swapped: false }
   const planned = scheduledTemplateId !== null
   if (session) {
     const p = progress(session.plan, sets)
@@ -198,10 +211,11 @@ export function dayStatus(date: DateKey, today: DateKey, schedule: FitSchedule, 
 }
 
 /** สรุปสัปดาห์ (จันทร์–อาทิตย์) ที่มีวันนี้ */
-export function weekSummary(today: DateKey, schedule: FitSchedule, sessions: FitSession[], sets: FitSet[]) {
+export function weekSummary(today: DateKey, schedule: FitSchedule, sessions: FitSession[], sets: FitSet[], since: DateKey | null = null) {
   const start = weekStart(today)
   const days = WEEKDAYS.map((_, i) => addDays(start, i))
-  const plannedDays = WEEKDAYS.filter((d) => schedule[d] !== null).length
+  // สัปดาห์แรกของแผน: นับเฉพาะวันฝึกตั้งแต่วันเริ่มแผน
+  const plannedDays = days.filter((date) => schedule[weekdayOf(date)] !== null && (since === null || date >= since)).length
   let trainedDays = 0
   let setsDone = 0
   let setsPlanned = 0

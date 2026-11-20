@@ -10,7 +10,7 @@ export interface FitRepo {
   readonly kind: 'supabase' | 'local'
 
   listTemplates(): Promise<FitTemplate[]>
-  saveTemplate(t: Omit<FitTemplate, 'id'> & { id?: string }): Promise<FitTemplate>
+  saveTemplate(t: Omit<FitTemplate, 'id' | 'createdAt'> & { id?: string }): Promise<FitTemplate>
   /** ลบชุด + ท่าในชุด (ประวัติการฝึกยังอยู่) · คืนคำเตือนถ้าล้างรูปท่าไม่ครบ */
   deleteTemplate(id: string): Promise<string | null>
 

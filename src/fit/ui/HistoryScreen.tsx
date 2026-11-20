@@ -5,11 +5,11 @@ import { MonthSwitcher } from '../../ui/components/MonthSwitcher'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { Sheet } from '../../ui/components/Sheet'
 import { useApp } from '../../ui/store'
-import { dayStatus, elapsedMs, formatDuration, formatKg, progress, setsOf, weekdayOf, weekSummary, type DayKind } from '../logic'
+import { dayStatus, elapsedMs, formatDuration, formatKg, planStart, progress, setsOf, weekdayOf, weekSummary, type DayKind } from '../logic'
 import type { FitSession, FitSet } from '../types'
 import { useFit } from './FitContext'
 
-const LABEL: Record<DayKind, string> = { full: 'ครบตามแผน', partial: 'ทำบางส่วน', missed: 'ไม่ได้ฝึก', rest: 'วันพัก', today: 'วันนี้', upcoming: 'ยังไม่ถึง' }
+const LABEL: Record<DayKind, string> = { full: 'ครบตามแผน', partial: 'ทำบางส่วน', missed: 'ไม่ได้ฝึก', rest: 'วันพัก', today: 'วันนี้', upcoming: 'ยังไม่ถึง', none: 'ก่อนเริ่มแผน' }
 
 export function HistoryScreen() {
   const { data, repo } = useFit()
@@ -37,7 +37,8 @@ export function HistoryScreen() {
   const sets = loaded?.month === month ? loaded.sets : []
   // สรุปสัปดาห์นี้ใช้ข้อมูลล่าสุดจาก context (มีวันนี้แน่นอน)
   const weekSessions = [...data.pastSessions, ...(data.session ? [data.session] : [])]
-  const week = weekSummary(today, schedule, weekSessions, [...data.pastSets, ...data.sets])
+  const since = planStart(templates, [...weekSessions, ...sessions])
+  const week = weekSummary(today, schedule, weekSessions, [...data.pastSets, ...data.sets], since)
   const R = 29
   const C = 2 * Math.PI * R
   const ratio = week.plannedDays ? Math.min(1, week.trainedDays / week.plannedDays) : 0
@@ -46,7 +47,7 @@ export function HistoryScreen() {
   for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) days.push(d)
   const status = (d: DateKey) => {
     const s = sessions.find((x) => x.date === d)
-    return { s, st: dayStatus(d, today, schedule, s, s ? sets.filter((x) => x.sessionId === s.id) : []) }
+    return { s, st: dayStatus(d, today, schedule, s, s ? sets.filter((x) => x.sessionId === s.id) : [], since) }
   }
 
   return (

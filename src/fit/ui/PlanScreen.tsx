@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { ConfirmButton, Sheet } from '../../ui/components/Sheet'
 import { compressImage } from '../../ocr/image'
@@ -77,9 +77,9 @@ export function PlanScreen() {
         <Sheet title={`วัน${SHORT[day]} เล่นชุดไหน`} onClose={() => setDay(null)}>
           {templates.map((t) => (
             <button key={t.id} type="button" className="btn ghost" aria-pressed={schedule[day] === t.id} disabled={busy}
-              onClick={() => { setDay(null); void act(() => repo.setScheduleDay(day, t.id)) }}>{t.name}{schedule[day] === t.id ? ' ✓' : ''}</button>
+              onClick={() => { setDay(null); void act(() => repo.setScheduleDay(day, t.id)) }}>{t.name}{schedule[day] === t.id && <Check size={18} aria-hidden />}</button>
           ))}
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => { setDay(null); void act(() => repo.setScheduleDay(day, null)) }}>พัก{schedule[day] === null ? ' ✓' : ''}</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => { setDay(null); void act(() => repo.setScheduleDay(day, null)) }}>พัก{schedule[day] === null && <Check size={18} aria-hidden />}</button>
         </Sheet>
       )}
       {templateEdit && <TemplateSheet template={templateEdit} onClose={() => setTemplateEdit(null)} />}

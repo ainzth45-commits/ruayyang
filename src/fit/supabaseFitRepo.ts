@@ -19,7 +19,7 @@ function fail(error: PostgrestError | Error | null, what: string): never {
   throw new Error(`${what}ไม่สำเร็จ`)
 }
 
-const mapTemplate = (r: Row): FitTemplate => ({ id: r.id, name: r.name, sort: r.sort })
+const mapTemplate = (r: Row): FitTemplate => ({ id: r.id, name: r.name, sort: r.sort, createdAt: r.created_at })
 const mapExercise = (r: Row): FitExercise => ({
   id: r.id, templateId: r.template_id, name: r.name, sort: r.sort, sets: r.sets, repsMin: r.reps_min, repsMax: r.reps_max,
   perSide: r.per_side, weightG: r.weight_g, restSec: r.rest_sec, note: r.note, videoUrl: r.video_url,
@@ -47,16 +47,16 @@ export class SupabaseFitRepo implements FitRepo {
   }
 
   async listTemplates() {
-    const { data, error } = await this.sb.from('fit_templates').select('id,name,sort').order('sort')
+    const { data, error } = await this.sb.from('fit_templates').select('id,name,sort,created_at').order('sort')
     if (error) fail(error, 'โหลดชุดท่า')
     return (data ?? []).map(mapTemplate)
   }
 
-  async saveTemplate(t: Omit<FitTemplate, 'id'> & { id?: string }) {
+  async saveTemplate(t: Omit<FitTemplate, 'id' | 'createdAt'> & { id?: string }) {
     validateTemplate(t)
     const row = { name: t.name.trim(), sort: t.sort }
     const q = t.id ? this.sb.from('fit_templates').update(row).eq('id', t.id) : this.sb.from('fit_templates').insert(row)
-    const { data, error } = await q.select('id,name,sort').single()
+    const { data, error } = await q.select('id,name,sort,created_at').single()
     if (error) fail(error, 'บันทึกชุดท่า')
     return mapTemplate(data)
   }
