@@ -37,6 +37,8 @@ export class LocalFitRepo implements FitRepo {
     this.s.templates = this.s.templates.map((t) => ({ ...t, createdAt: t.createdAt ?? new Date().toISOString() }))
   }
 
+  async isReady() { return true }
+
   private save() { this.kv.setItem(KEY, JSON.stringify(this.s)) }
   private clone<T>(v: T): T { return JSON.parse(JSON.stringify(v)) }
 

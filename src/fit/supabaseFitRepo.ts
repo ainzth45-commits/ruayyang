@@ -6,6 +6,8 @@ import type { FitExercise, FitSession, FitSet, FitSettings, FitTemplate, NewFitE
 
 type Row = Record<string, any>
 const BUCKET = 'fit-images'
+/** เช็กความพร้อมโหมดฟิตนานสุดเท่านี้ เกินแล้วถือว่ายังไม่พร้อม (ซ่อนไว้ก่อน) */
+export const READY_TIMEOUT_MS = 4000
 const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' }
 
 function fail(error: PostgrestError | Error | null, what: string): never {
@@ -45,6 +47,27 @@ export class SupabaseFitRepo implements FitRepo {
     const id = data.session?.user.id
     if (!id) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่')
     return id
+  }
+
+  async isReady() {
+    // เช็กครั้งเดียวและจำกัดเวลา: เปิดแอปค้างในโหมดฟิตจะรอตัวโหลดอยู่ ห้ามให้ค้างนาน
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), READY_TIMEOUT_MS)
+    try {
+      // ห้ามใช้ head:true — คำตอบ HEAD ไม่มี body, postgrest-js จะแปลง 404 (ไม่มีตาราง) เป็น 204 ไม่มี error
+      // GET ธรรมดา: ไม่มีตาราง = error PGRST205 · มีตารางแต่ยังว่าง/RLS กรองหมด = [] ไม่มี error (พร้อม)
+      // retry(false): postgrest-js ลองใหม่เองเมื่อเน็ตล่ม 3 รอบ (1+2+4 วิ) — ไม่ต้องการตอนเช็กความพร้อม
+      const { error } = await this.sb.from('fit_templates').select('id').limit(1).retry(false).abortSignal(controller.signal)
+      if (!error) return true
+      // PGRST205 = ไม่มีตารางใน schema cache · 42P01 = relation does not exist → ยังไม่ได้รัน migration โหมดฟิต
+      if (!['PGRST205', '42P01'].includes(error.code ?? '')) console.warn('เช็กฐานข้อมูลโหมดฟิตไม่สำเร็จ', error.code)
+      return false
+    } catch (e) {
+      console.warn('เช็กฐานข้อมูลโหมดฟิตไม่สำเร็จ', e)
+      return false
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   async listTemplates() {

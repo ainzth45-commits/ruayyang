@@ -9,6 +9,12 @@ import type { FitExercise, FitSchedule, FitSession, FitSet, FitSettings, FitTemp
 export interface FitRepo {
   readonly kind: 'supabase' | 'local'
 
+  /**
+   * ฐานข้อมูลมีตารางโหมดฟิตแล้วหรือยัง (ยังไม่รัน migration = false)
+   * แอปใช้ตัดสินว่าจะแสดงสวิตช์โหมดฟิตไหม — ไม่ throw: เช็กไม่ได้ถือว่ายังไม่พร้อม
+   */
+  isReady(): Promise<boolean>
+
   listTemplates(): Promise<FitTemplate[]>
   saveTemplate(t: Omit<FitTemplate, 'id' | 'createdAt'> & { id?: string }): Promise<FitTemplate>
   /** ลบชุด + ท่าในชุด (ประวัติการฝึกยังอยู่) · คืนคำเตือนถ้าล้างรูปท่าไม่ครบ */
