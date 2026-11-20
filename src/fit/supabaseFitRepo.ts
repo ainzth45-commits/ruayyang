@@ -6,6 +6,7 @@ import type { FitExercise, FitSession, FitSet, FitSettings, FitTemplate, NewFitE
 
 type Row = Record<string, any>
 const BUCKET = 'fit-images'
+const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' }
 
 function fail(error: PostgrestError | Error | null, what: string): never {
   console.error(what, error)
@@ -185,8 +186,10 @@ export class SupabaseFitRepo implements FitRepo {
   }
 
   async uploadImage(file: Blob) {
-    const path = `${await this.uid()}/exercises/${crypto.randomUUID()}.jpg`
-    const { error } = await this.sb.storage.from(BUCKET).upload(path, file, { contentType: 'image/jpeg', upsert: false })
+    const ext = IMAGE_EXT[file.type]
+    if (!ext) throw new Error('รูปท่าต้องเป็น PNG, WebP หรือ JPEG')
+    const path = `${await this.uid()}/exercises/${crypto.randomUUID()}.${ext}`
+    const { error } = await this.sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })
     if (error) fail(error, 'อัปโหลดรูปท่า')
     return path
   }

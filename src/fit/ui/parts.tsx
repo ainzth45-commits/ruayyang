@@ -30,7 +30,7 @@ function useImageUrl(path: string | null): string | null {
  * รูปท่า 2 จังหวะ — มีครบสองรูปจะสลับไปมาให้ดูเหมือนขยับ
  * ยังไม่มีรูป = ช่องว่างรอใส่รูป (เจ้านายสั่งให้เว้นที่ไว้)
  */
-export function ExerciseImage({ startPath, endPath, size = 64, label }: { startPath: string | null; endPath: string | null; size?: number; label: string }) {
+export function ExerciseImage({ startPath, endPath, size = 64, label, bare = false }: { startPath: string | null; endPath: string | null; size?: number | 'fill'; label: string; bare?: boolean }) {
   const a = useImageUrl(startPath)
   const b = useImageUrl(endPath)
   const [phase, setPhase] = useState(0)
@@ -42,8 +42,8 @@ export function ExerciseImage({ startPath, endPath, size = 64, label }: { startP
   }, [both])
   const src = both ? (phase ? b : a) : a ?? b
   return (
-    <span className={`fit-img${src ? '' : ' is-empty'}`} style={{ width: size, height: size }} role="img" aria-label={src ? `รูปท่า ${label}` : `ยังไม่มีรูปท่า ${label}`}>
-      {src ? <img src={src} alt="" draggable={false} /> : <><Dumbbell size={Math.round(size * 0.32)} strokeWidth={1.4} />{size >= 60 && <small>รูปท่า</small>}</>}
+    <span className={`fit-img${src ? '' : ' is-empty'}${bare ? ' bare' : ''}`} style={size === 'fill' ? undefined : { width: size, height: size }} role="img" aria-label={src ? `รูปท่า ${label}` : `ยังไม่มีรูปท่า ${label}`}>
+      {src ? <img src={src} alt="" draggable={false} /> : <><Dumbbell size={size === 'fill' ? 56 : Math.round(size * 0.32)} strokeWidth={1.4} />{(size === 'fill' || size >= 60) && <small>รูปท่า</small>}</>}
     </span>
   )
 }

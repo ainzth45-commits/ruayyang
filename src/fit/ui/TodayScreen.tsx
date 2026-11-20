@@ -15,8 +15,8 @@ const SHORT = ['', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา']
  * หน้า "วันนี้" = ดูโปรแกรมของวันนี้อย่างเดียว (มีรูปประกอบ) — ไม่มีสถานะการฝึกในหน้านี้
  * การฝึกจริงทั้งหมด (เริ่ม · บันทึก · พัก · เวลา · ความคืบหน้า) อยู่ในหน้าฝึก = ปุ่มกลางด้านล่าง
  */
-export function TodayScreen({ onOpenPlan, onStart }: { onOpenPlan: () => void; onStart: (templateId: string) => void }) {
-  const { data, busy } = useFit()
+export function TodayScreen({ onOpenPlan }: { onOpenPlan: () => void }) {
+  const { data, busy, todayPick, pickToday } = useFit()
   const [picking, setPicking] = useState(false)
   const [noteFor, setNoteFor] = useState<FitExercise | null>(null)
   if (!data) return <div className="page"><div className="loading"><div className="spinner" /></div></div>
@@ -27,8 +27,11 @@ export function TodayScreen({ onOpenPlan, onStart }: { onOpenPlan: () => void; o
   const sub = `${DAY_NAMES[weekdayOf(today)]} · ${dateLabel(today)}`
   if (!templates.length) return <div className="page"><PageHeader eyebrow="01 — Today" title="เริ่มวางแผนฝึก" sub={sub} /><EmptyPlan onOpenPlan={onOpenPlan} /></div>
 
-  // โปรแกรมที่แสดง: เริ่มฝึกแล้วใช้สำเนาแผนของวันนี้ ไม่งั้นใช้แผนตามตาราง
-  const plan = session?.plan ?? (scheduled ? snapshotPlan(scheduled, exercises.filter((e) => e.templateId === scheduled.id)) : null)
+  // โปรแกรมที่แสดง: เริ่มฝึกแล้ว = สำเนาแผนของวันนี้ · เลือกเล่นแทนไว้ = ชุดที่เลือก · ไม่งั้นตามตาราง
+  const picked = todayPick ? templates.find((t) => t.id === todayPick) ?? null : null
+  const shown = picked ?? scheduled
+  const plan = session?.plan ?? (shown ? snapshotPlan(shown, exercises.filter((e) => e.templateId === shown.id)) : null)
+  const swapped = session ? session.templateId !== scheduledId : !!picked && picked.id !== scheduledId
   const live = (id: string) => exercises.find((e) => e.id === id) ?? null
   const prevOf = (id: string) => previousFor(id, pastSessions, pastSets, today)
   const totalSets = plan?.exercises.reduce((a, e) => a + e.sets, 0) ?? 0
@@ -41,7 +44,7 @@ export function TodayScreen({ onOpenPlan, onStart }: { onOpenPlan: () => void; o
       <section className={`fit-hero${plan ? '' : ' rest'}`}>
         <div className="fit-hero-top">
           <div>
-            <small>{session && session.templateId !== scheduledId ? 'วันนี้เล่นชุดนี้แทน' : 'ตามแผนวันนี้'}</small>
+            <small>{swapped ? `เล่นแทน${scheduled ? ` (แผนเดิม: ${scheduled.name})` : ' · ชดเชยวันพัก'}` : 'ตามแผนวันนี้'}</small>
             <h2>{plan ? plan.name : 'วันพัก'}</h2>
           </div>
         </div>
@@ -56,7 +59,10 @@ export function TodayScreen({ onOpenPlan, onStart }: { onOpenPlan: () => void; o
       </section>
 
       {!session && (
-        <button type="button" className="btn ghost fit-swap" disabled={busy} onClick={() => setPicking(true)}><Repeat2 size={18} />{plan ? 'วันนี้เล่นชุดอื่นแทน' : 'ฝึกชดเชย (เลือกชุด)'}</button>
+        <div className="fit-swap-row">
+          <button type="button" className="btn ghost fit-swap" disabled={busy} onClick={() => setPicking(true)}><Repeat2 size={18} />{scheduled || picked ? 'เปลี่ยนชุดของวันนี้' : 'ฝึกชดเชย (เลือกชุด)'}</button>
+          {picked && <button type="button" className="fit-link-btn" onClick={() => pickToday(null)}>กลับไปใช้ตามแผน</button>}
+        </div>
       )}
 
       {plan && (
@@ -69,7 +75,7 @@ export function TodayScreen({ onOpenPlan, onStart }: { onOpenPlan: () => void; o
         </>
       )}
 
-      {picking && <TemplatePicker scheduledId={scheduledId} onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); onStart(id) }} />}
+      {picking && <TemplatePicker scheduledId={scheduledId} onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); pickToday(id === scheduledId ? null : id) }} />}
       {noteFor && <NoteSheet exercise={noteFor} onClose={() => setNoteFor(null)} />}
     </div>
   )

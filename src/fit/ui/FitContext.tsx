@@ -4,7 +4,7 @@ import type { DateKey } from '../../domain/types'
 import { useApp } from '../../ui/store'
 import { play } from '../../ui/sound'
 import { activeRest, DEFAULT_SETTINGS, emptySchedule, resolveEnd, restAfter, snapshotPlan, sortExercises, sortTemplates } from '../logic'
-import { isTickOn } from '../prefs'
+import { getTodayPick, isTickOn, setTodayPick } from '../prefs'
 import type { FitRepo } from '../repo'
 import type { FitExercise, FitSchedule, FitSession, FitSet, FitSettings, FitTemplate, Grams } from '../types'
 
@@ -29,6 +29,9 @@ interface Ctx {
   data: FitData | null
   now: number
   busy: boolean
+  /** ชุดที่เลือกเล่นแทนวันนี้ (ยังไม่เริ่มฝึก) — null = ตามแผน */
+  todayPick: string | null
+  pickToday: (templateId: string | null) => void
   /** เวลาที่พักเพิ่งหมดเอง (ไม่ใช่กดข้าม) — หน้าฝึกใช้เล่นแอนิเมชันเปลี่ยนสี */
   restDoneAt: number | null
   reload: () => Promise<void>
@@ -57,6 +60,12 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const [restDoneAt, setRestDoneAt] = useState<number | null>(null)
+  // ชุดที่เลือกเล่นแทนวันนี้: จำในหน่วยความจำ (ใช้ได้แม้ storage ใช้ไม่ได้) + บันทึกลงเครื่องถ้าทำได้
+  const [pick, setPick] = useState<{ date: string; templateId: string } | null>(() => {
+    const today = bangkokToday()
+    const id = getTodayPick(today)
+    return id ? { date: today, templateId: id } : null
+  })
   const busyRef = useRef(false)
   const dataRef = useRef<FitData | null>(null)
   dataRef.current = data
@@ -219,8 +228,17 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
     play('kaching')
   })
 
+  // ชุดที่เลือกไว้ต้องยังมีอยู่จริง (ถูกลบไปแล้ว = กลับไปตามแผน)
+  const rawPick = data && pick?.date === data.today ? pick.templateId : null
+  const todayPick = rawPick && data?.templates.some((t) => t.id === rawPick) ? rawPick : null
+  const pickToday = (templateId: string | null) => {
+    if (!data) return
+    setTodayPick(data.today, templateId)
+    setPick(templateId ? { date: data.today, templateId } : null)
+  }
+
   return (
-    <C.Provider value={{ repo, data, now, busy, restDoneAt, reload, act, start, cancel, logSet, deleteSet, shiftRest, skipRest, finish }}>
+    <C.Provider value={{ repo, data, now, busy, restDoneAt, todayPick, pickToday, reload, act, start, cancel, logSet, deleteSet, shiftRest, skipRest, finish }}>
       {children}
     </C.Provider>
   )

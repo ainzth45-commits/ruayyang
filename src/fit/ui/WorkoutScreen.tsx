@@ -174,26 +174,22 @@ function RestStep({ untilMs, totalSec, now, busy, next, nextImage, nextWeight, s
   switching: boolean; onShift: (sec: number) => void; onSkip: () => void
 }) {
   const left = Math.max(0, (untilMs - now) / 1000)
-  const R = 52
-  const C = 2 * Math.PI * R
   const ratio = Math.max(0, Math.min(1, left / totalSec))
   const w = next ? nextWeight(next.exercise, next.setNo) : null
   const img = next ? nextImage(next.exercise.id) : null
   return (
     <div className="fit-step-rest">
-      <p className="fit-rest-kind">{!next ? 'พักสุดท้าย · หมดเวลา = จบการฝึก' : switching ? 'พักเปลี่ยนท่า' : 'พักระหว่างเซ็ต'}</p>
-      <div className={`fit-timer-ring${left <= 3 ? ' urgent' : ''}`} role="timer" aria-label={`พักเหลือ ${Math.ceil(left)} วินาที`}>
-        <svg viewBox="0 0 120 120" aria-hidden>
-          <defs><linearGradient id="fit-work-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ecd29b" /><stop offset=".55" stopColor="#c79b4c" /><stop offset="1" stopColor="#2a98a6" /></linearGradient></defs>
-          <circle cx="60" cy="60" r={R} fill="none" stroke="#25272b" strokeWidth="7" />
-          <circle cx="60" cy="60" r={R} fill="none" stroke="url(#fit-work-grad)" strokeWidth="7" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - ratio)} transform="rotate(-90 60 60)" />
-        </svg>
-        <div className="fit-timer-center"><div><div className="big num">{formatClock(left)}</div><small>REST</small></div></div>
+      <div className={`fit-rest-clock${left <= 3 ? ' urgent' : ''}`} role="timer" aria-label={`พักเหลือ ${Math.ceil(left)} วินาที`}>
+        <small>{!next ? 'พักสุดท้าย · หมดเวลา = จบการฝึก' : switching ? 'พักเปลี่ยนท่า' : 'พักระหว่างเซ็ต'}</small>
+        <b className="num">{formatClock(left)}</b>
+        <span className="fit-rest-bar" aria-hidden><i style={{ transform: `scaleX(${ratio})` }} /></span>
       </div>
       {next ? (
-        <div className="fit-next-card">
-          <ExerciseImage startPath={img?.imageStartPath ?? null} endPath={img?.imageEndPath ?? null} label={next.exercise.name} size={64} />
-          <div><small>{switching ? 'ท่าต่อไป · เตรียมดัมเบล' : 'เซ็ตต่อไป'}</small><b><ExName name={next.exercise.name} /></b><span className="num">เซ็ต {next.setNo}/{next.exercise.sets}{w !== null ? ` · ${formatKg(w)} กก.` : ''} · {targetLabel(next.exercise)}</span></div>
+        <div className="fit-rest-next">
+          <span className="fit-rest-tag">{switching ? 'ท่าต่อไป · เตรียมดัมเบล' : 'เซ็ตต่อไป'}</span>
+          <div className="fit-rest-figure"><ExerciseImage startPath={img?.imageStartPath ?? null} endPath={img?.imageEndPath ?? null} label={next.exercise.name} size="fill" bare /></div>
+          <h3 aria-label={next.exercise.name}><ExName name={next.exercise.name} /></h3>
+          <p className="num">เซ็ต {next.setNo}/{next.exercise.sets}{w !== null ? ` · ${formatKg(w)} กก.` : ''} · {targetLabel(next.exercise)}</p>
         </div>
       ) : <p className="fit-rest-last">เซ็ตสุดท้ายของวันนี้แล้ว พักหมดเวลา = จบการฝึก</p>}
       <div className="fit-timer-btns">

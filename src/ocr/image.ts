@@ -52,6 +52,25 @@ export async function compressImage(file: Blob, maxSide = 1280, quality = 0.75):
   return toBlob(c, 'image/jpeg', quality)
 }
 
+/**
+ * รูปท่าฝึก (ตัดพื้นหลังแล้ว): ย่อด้านยาวไม่เกิน maxSide และ "คงพื้นโปร่งใส"
+ * ใช้ WebP ถ้าเบราว์เซอร์เข้ารหัสได้ ไม่งั้นใช้ PNG (ห้ามใช้ JPEG เพราะพื้นโปร่งใสจะกลายเป็นสีขาว/ดำ)
+ */
+export async function resizeKeepAlpha(file: Blob, maxSide = 1024): Promise<Blob> {
+  const bmp = await decode(file)
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+  const w = Math.max(1, Math.round(bmp.width * scale))
+  const h = Math.max(1, Math.round(bmp.height * scale))
+  const c = makeCanvas(w, h)
+  const ctx = ctx2d(c)
+  ctx.clearRect(0, 0, w, h)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bmp, 0, 0, w, h)
+  bmp.close()
+  const webp = await toBlob(c, 'image/webp', 0.9).catch(() => null)
+  return webp && webp.type === 'image/webp' ? webp : toBlob(c, 'image/png')
+}
+
 /** เตรียมรูปให้ OCR อ่านง่าย: ขาวดำ + ขยายรูปเล็ก ×2 (สลิปแคปจอส่วนใหญ่กว้าง ~1000px อยู่แล้ว) */
 export async function prepareForOcr(file: Blob): Promise<Blob> {
   const bmp = await decode(file)

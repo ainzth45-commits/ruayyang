@@ -24,7 +24,7 @@ export function FitShell({ repo }: { repo: FitRepo }) {
 }
 
 function FitFrame() {
-  const { data, busy, start } = useFit()
+  const { data, busy, start, todayPick, pickToday } = useFit()
   const [tab, setTab] = useState<Tab>(tabFromHash)
   const [working, setWorking] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -39,12 +39,13 @@ function FitFrame() {
   const session = data?.session ?? null
   const scheduledId = data ? data.schedule[weekdayOf(data.today)] : null
   const hasPlanToday = !!scheduledId && !!data?.exercises.some((e) => e.templateId === scheduledId)
-  const begin = async (templateId: string) => { if (await start(templateId)) setWorking(true) }
+  const begin = async (templateId: string) => { if (await start(templateId)) { pickToday(null); setWorking(true) } }
   // ปุ่มกลาง: ยังไม่เริ่ม → เริ่มฝึกตามแผน (วันพัก = เลือกชุด) แล้วเข้าหน้าฝึก · เริ่มแล้ว → เข้าหน้าฝึก
   const center = () => {
     if (!data) return
     if (session) return setWorking(true)
     if (!data.templates.length) return go('plan')
+    if (todayPick) return void begin(todayPick)
     if (hasPlanToday && scheduledId) return void begin(scheduledId)
     setPicking(true)
   }
@@ -54,7 +55,7 @@ function FitFrame() {
   return (
     <>
       <main className="scroller fit-mode" ref={scroller}>
-        {tab === 'today' && <TodayScreen onOpenPlan={() => go('plan')} onStart={(id) => void begin(id)} />}
+        {tab === 'today' && <TodayScreen onOpenPlan={() => go('plan')} />}
         {tab === 'history' && <HistoryScreen />}
         {tab === 'plan' && <PlanScreen />}
         {tab === 'settings' && <FitSettingsScreen />}
@@ -68,6 +69,7 @@ function FitFrame() {
             <button type="button" className={`fab fit-fab${session && !session.endedAt ? ' live' : ''}`} aria-label={`${centerLabel} (หน้าฝึก)`} disabled={busy && !session} onClick={center}>
               <CenterIcon size={26} strokeWidth={2} className={CenterIcon === Play ? 'fit-play' : undefined} />
             </button>
+            <span className="fit-center-gap" aria-hidden />
             <span className="fit-center-label">{centerLabel}</span>
           </div>
           <TabButton icon={<ListChecks size={22} strokeWidth={1.5} />} label="แผน" active={tab === 'plan'} onClick={() => go('plan')} />

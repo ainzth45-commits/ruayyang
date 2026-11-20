@@ -58,6 +58,7 @@ describe('today = program only, centre button = workout', () => {
     expect(await within(work).findByRole('timer', { name: 'พักเหลือ 120 วินาที' })).toBeTruthy()
     expect(within(work).getByText('พักระหว่างเซ็ต')).toBeTruthy()
     expect(within(work).getByText('เซ็ตต่อไป')).toBeTruthy()
+    expect(within(work).getByRole('img', { name: /ยังไม่มีรูปท่า Incline Dumbbell Bench Press/ })).toBeTruthy() // รูปท่าต่อไปใหญ่ (ยังไม่มีรูป)
     const [session] = await repo.listSessions('2026-11-23', '2026-11-23')
     expect((await repo.listSets([session.id]))[0]).toMatchObject({ setNo: 1, reps: 10, weightG: 12000, restUntil: new Date(MONDAY.getTime() + 120_000).toISOString() })
 
@@ -105,6 +106,23 @@ describe('today = program only, centre button = workout', () => {
     expect(await within(work).findByRole('heading', { name: 'ครบตามแผน เก่งมาก!' }, { timeout: 3000 })).toBeTruthy()
     expect((await repo.listSessions('2026-11-23', '2026-11-23'))[0].endedAt).toBe(new Date(MONDAY.getTime() + 60_000).toISOString())
     expect(within(work).getAllByText('6:00').length).toBeGreaterThan(0) // เริ่ม 5 นาทีก่อน + พักสุดท้าย 1 นาที
+  })
+
+  it('changing today’s template on Today only chooses it — the centre button starts it', async () => {
+    const repo = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'ใช้แผน Push / Pull / Leg' }))
+    await screen.findByRole('heading', { name: 'Push' })
+    fireEvent.click(screen.getByRole('button', { name: /เปลี่ยนชุดของวันนี้/ }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'เลือกชุดที่จะเล่นวันนี้' })).getByRole('button', { name: /^Leg/ }))
+    expect(await screen.findByRole('heading', { name: 'Leg' })).toBeTruthy()
+    expect(screen.getByText(/เล่นแทน \(แผนเดิม: Push\)/)).toBeTruthy()
+    expect(await repo.listSessions('2026-11-23', '2026-11-23')).toEqual([]) // ยังไม่เริ่มฝึก
+    fireEvent.click(center())
+    const work = await screen.findByRole('dialog', { name: 'หน้าฝึก' })
+    expect(within(work).getByRole('heading', { name: 'Goblet Squat' })).toBeTruthy()
+    const [s] = await repo.listSessions('2026-11-23', '2026-11-23')
+    expect(s.plan.name).toBe('Leg')
+    expect((await repo.getSchedule())[1]).not.toBeNull()
   })
 
   it('on a rest day the centre button asks which template to make up, without touching the week', async () => {

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { ConfirmButton, Sheet } from '../../ui/components/Sheet'
-import { compressImage } from '../../ocr/image'
+import { resizeKeepAlpha } from '../../ocr/image'
 import { cleanVideoUrl, formatClock, formatKg, repsLabel } from '../logic'
 import { WEEKDAYS, type FitExercise, type FitTemplate, type NewFitExercise, type Weekday } from '../types'
 import { useFit } from './FitContext'
@@ -207,7 +207,7 @@ function ImageSlot({ exercise, slot, label }: { exercise: FitExercise; slot: 'im
     const uploaded = await act(async () => {
       if (!file.type.startsWith('image/') && !/\.(heic|heif|jpe?g|png|webp)$/i.test(file.name)) throw new Error('ไฟล์นี้ไม่ใช่รูปภาพ')
       if (file.size > MAX_IMAGE_BYTES) throw new Error('รูปใหญ่เกิน 20MB')
-      return repo.uploadImage(await compressImage(file, 1024, 0.85))
+      return repo.uploadImage(await resizeKeepAlpha(file, 1024))
     })
     if (!uploaded) return
     // ผูกกับท่าไม่สำเร็จ → ลบรูปที่เพิ่งอัป ไม่ให้ค้างใน storage
