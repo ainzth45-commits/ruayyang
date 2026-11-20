@@ -2,14 +2,15 @@
 // ใช้ supabase-js ตัวจริง + fetch ปลอม เพื่อให้ผ่านการแปลงคำตอบของ postgrest-js จริง (เคยพลาดเพราะ HEAD ไม่มี body)
 import { createClient } from '@supabase/supabase-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SupabaseFitRepo } from './supabaseFitRepo'
+import { READY_TIMEOUT_MS, SupabaseFitRepo } from './supabaseFitRepo'
 
 afterEach(() => vi.restoreAllMocks())
 
-function repoWith(respond: (req: { method: string; url: string }) => Response | Promise<Response>) {
-  const seen: { method: string; url: string }[] = []
+type Req = { method: string; url: string; signal?: AbortSignal | null }
+function repoWith(respond: (req: Req) => Response | Promise<Response>) {
+  const seen: Req[] = []
   const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const req = { method: (init?.method ?? 'GET').toUpperCase(), url: String(input instanceof Request ? input.url : input) }
+    const req = { method: (init?.method ?? 'GET').toUpperCase(), url: String(input instanceof Request ? input.url : input), signal: init?.signal }
     seen.push(req)
     return respond(req)
   }
@@ -35,10 +36,34 @@ describe('SupabaseFitRepo.isReady (real postgrest-js)', () => {
     expect(await repoWith(() => json(200, [{ id: 'x' }])).repo.isReady()).toBe(true)
   })
 
-  it('stays hidden instead of throwing when the check fails', async () => {
+  it('stays hidden instead of throwing when the server errors', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(await repoWith(() => json(500, { code: 'XX000', message: 'boom' })).repo.isReady()).toBe(false)
-    expect(await repoWith(() => { throw new TypeError('Failed to fetch') }).repo.isReady()).toBe(false)
+  })
+
+  it('asks once and answers fast when the network is down (no automatic retries)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { repo, seen } = repoWith(() => { throw new TypeError('Failed to fetch') })
+    const t0 = Date.now()
+    expect(await repo.isReady()).toBe(false)
+    expect(seen).toHaveLength(1) // postgrest-js จะลองซ้ำ 3 รอบ (1+2+4 วิ) ถ้าไม่ปิด retry
+    expect(Date.now() - t0).toBeLessThan(1000)
+  })
+
+  it('gives up after the time limit when the network hangs', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { repo, seen } = repoWith((req) => new Promise<Response>((_resolve, reject) => {
+        req.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }))
+      const result = repo.isReady()
+      await vi.advanceTimersByTimeAsync(READY_TIMEOUT_MS + 10)
+      expect(await result).toBe(false)
+      expect(seen).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('documents why HEAD is not used: postgrest-js turns a body-less 404 into success', async () => {
