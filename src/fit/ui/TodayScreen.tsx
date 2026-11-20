@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, NotebookPen, Repeat2 } from 'lucide-react'
+import { NotebookPen, Repeat2 } from 'lucide-react'
 import { addDays, dateLabel } from '../../domain/month'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { Sheet } from '../../ui/components/Sheet'
@@ -96,7 +96,6 @@ function ProgramCard({ index, ex, info, prev, onNote }: {
         {info?.note && <p className="fit-note"><NotebookPen size={13} aria-hidden />{info.note}</p>}
         {info && (
           <div className="fit-program-tools">
-            {info.videoUrl && <a className="fit-link-btn" href={info.videoUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} />ดูท่า</a>}
             <button type="button" className="fit-link-btn" onClick={() => onNote(info)}><NotebookPen size={13} />{info.note ? 'แก้โน้ต' : 'เพิ่มโน้ต'}</button>
           </div>
         )}
