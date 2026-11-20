@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ConfirmButton, Sheet } from '../../ui/components/Sheet'
 import { formatKg, repChoices, targetLabel } from '../logic'
 import type { FitSet, Grams, PlannedExercise } from '../types'
-import { splitName } from '../logic'
+import { ExName } from './parts'
 
 /**
  * แผงบันทึกเซ็ต: น้ำหนักเลือกไว้ให้แล้ว → แตะจำนวนครั้ง = บันทึกทันที (แตะเดียวจบ)
@@ -29,7 +29,7 @@ export function SetSheet({ exercise, setNo, existing, initialWeight, weights, pr
   const save = (reps: number) => { if (ready) onSave(reps, weight ?? null) }
 
   return (
-    <Sheet title={<>{splitName(exercise.name).main}<small className="fit-sheet-sub">เซ็ต {setNo}/{exercise.sets} · เป้า {targetLabel(exercise)}</small></>} onClose={onClose}>
+    <Sheet title={<><ExName name={exercise.name} /><small className="fit-sheet-sub">เซ็ต {setNo}/{exercise.sets} · เป้า {targetLabel(exercise)}</small></>} onClose={onClose}>
       {previous && <p className="fit-prev-line">ครั้งก่อน เซ็ตนี้ <b className="num">{previous.weightG === null ? '—' : `${formatKg(previous.weightG)} กก.`} × {previous.reps}</b></p>}
 
       <div className="fit-label">น้ำหนัก (กก.)</div>
