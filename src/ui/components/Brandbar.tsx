@@ -2,15 +2,24 @@ import { useId } from 'react'
 import { bangkokToday, daysInMonth, monthLabel, monthOf } from '../../domain/month'
 import avatar from '../assets/mascot-avatar.webp'
 
-/** แถบแบรนด์ตรึงบนสุดของแอป (อยู่นอกพื้นที่เลื่อน) · ขวา = วงแหวนวันของเดือน ทุกหน้า */
-export function Brandbar() {
+export type AppMode = 'money' | 'fit'
+
+/** แถบแบรนด์ตรึงบนสุดของแอป (อยู่นอกพื้นที่เลื่อน) · กลาง = สวิตช์โหมดเงิน/ฟิต · ขวา = วงแหวนวันของเดือน */
+export function Brandbar({ mode = 'money', onMode }: { mode?: AppMode; onMode?: (m: AppMode) => void }) {
   const today = bangkokToday()
   const month = monthOf(today)
   const day = Number(today.slice(8, 10))
   const total = daysInMonth(month)
   return (
     <header className="brandbar">
-      <div className="brand"><img className="brand-avatar" src={avatar} alt="" width={34} height={34} /><span className="brand-name">รวยยัง<b className="goldtext">?</b></span></div>
+      <div className="brand"><img className="brand-avatar" src={avatar} alt="" width={34} height={34} />
+        {mode === 'fit' ? <span className="brand-name fit">ฟิตยัง<b>?</b></span> : <span className="brand-name">รวยยัง<b className="goldtext">?</b></span>}</div>
+      {onMode && (
+        <div className="modeswitch" role="group" aria-label="สลับโหมด">
+          <button type="button" aria-pressed={mode === 'money'} aria-label="โหมดเงิน" onClick={() => onMode('money')}>฿</button>
+          <button type="button" className="fit" aria-pressed={mode === 'fit'} aria-label="โหมดฟิต" onClick={() => onMode('fit')}>💪</button>
+        </div>
+      )}
       <div className="daychip" aria-label={`วันที่ ${day} จาก ${total} วัน เหลือ ${total - day} วัน`}>
         <div className="daychip-t">
           <b>{monthLabel(month)}</b>

@@ -1,6 +1,6 @@
 # รวยยัง?
 
-แอปบันทึกรายรับรายจ่ายส่วนตัว (PWA) สำหรับ iPhone เป็นหลัก · เวอร์ชัน 0.3.2
+แอปบันทึกรายรับรายจ่ายส่วนตัว (PWA) สำหรับ iPhone เป็นหลัก · เวอร์ชัน 0.4.0
 
 - **หน้าหลัก:** เงินพร้อมใช้จากยอดปิดล่าสุด เปลี่ยนรอบทันทีเมื่อปิดยอด โดยเก็บวันที่ใช้เงินจริงตามเดิม
 - **แผนรายเดือน:** รายรับ, จ่ายประจำ (ประมาณ / รอจ่าย / จ่ายแล้ว), เพิ่มหลักฐานทีละรูปพร้อมอ่านยอด OCR และกันจ่ายเมื่อยอดไม่ตรง · รูปและยอดบันทึกพร้อมกันเมื่อกดบันทึกบิล
@@ -9,6 +9,7 @@
 - **ปฏิทิน:** สลับดูใช้จ่ายรายวันกับจ่ายประจำเดือน โดยไม่รวมยอดซ้ำ
 - **ปิดยอด + เงินเก็บ:** จ่ายประจำให้ครบ → ใส่คงเหลือจริงรวมเงินเก่า → แยกเก็บ → เริ่มเงินรอบใหม่ทันที · รายการวันปิดยอดเลือกรอบก่อน/หลังได้
 - **Export Excel:** ไว้สำรองข้อมูล
+- **โหมดฟิตยัง? (สวิตช์ ฿ / 💪 บนหัวแอป):** แผนเวทเทรนนิ่งรายสัปดาห์ · บันทึกเซ็ตด้วยการแตะน้ำหนัก + จำนวนครั้ง · ครั้งก่อนทำได้เท่าไหร่ · นาฬิกาพักรายท่า/พักเปลี่ยนท่า (กันจอดับ + เสียง) · เวลาฝึกรวม · ปฏิทินทำตามแผนไหม · รูปท่า 2 จังหวะเก็บใน Storage แบบส่วนตัว
 
 Stack: Vite + React + TypeScript · Supabase (Auth, Postgres + RLS, Storage) · tesseract.js · GitHub Pages
 
@@ -30,7 +31,7 @@ npm run build      # ต้องตั้ง VITE_SUPABASE_URL / VITE_SUPABASE_
 > ต้องใช้บัญชี **ainz.th45** ทั้ง Supabase และ GitHub (`ainzth45-commits`)
 
 1. **Supabase:** สร้าง project ใหม่ เช่นชื่อ `ruayyang` region Singapore
-2. **Migration:** รัน `supabase/migrations/0001_init.sql` → `0002_storage.sql` → `0003_category_unique.sql` → `0004_budget_savings.sql` → `20261031060000_cycle_receipts.sql` → `20261031110000_multi_receipts.sql` ตามลำดับ ก่อน deploy frontend ใหม่ · สำรองข้อมูลก่อนรัน ไม่รันไฟล์เดิมซ้ำ
+2. **Migration:** รัน `supabase/migrations/0001_init.sql` → `0002_storage.sql` → `0003_category_unique.sql` → `0004_budget_savings.sql` → `20261031060000_cycle_receipts.sql` → `20261031110000_multi_receipts.sql` → `20261120090000_fit_mode.sql` ตามลำดับ ก่อน deploy frontend ใหม่ · สำรองข้อมูลก่อนรัน ไม่รันไฟล์เดิมซ้ำ
 3. **Auth → Sign In / Providers:** ปิด *Allow new users to sign up* แล้วไปที่ **Auth → Users → Add user** สร้างบัญชีเจ้านาย (ติ๊ก Auto Confirm)
 4. **นำเข้าข้อมูลจากชีต:** เอา user id จากข้อ 3 แล้วรัน
    `node scripts/seedToSql.ts private/seed.json <user-id> > private/import.sql`

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { CalendarDays, House, Layers, Plus, Settings2 } from 'lucide-react'
 import { createBackend, type Backend } from '../data'
 import type { AuthUser } from '../data/repo'
@@ -6,7 +6,7 @@ import { bangkokToday, monthOf } from '../domain/month'
 import { ensureDefaultCategories } from '../domain/plan'
 import type { MonthKey } from '../domain/types'
 import { AddSheet } from './components/AddSheet'
-import { Brandbar } from './components/Brandbar'
+import { Brandbar, type AppMode } from './components/Brandbar'
 import { Login } from './Login'
 import { Daily } from './screens/Daily'
 import { Home } from './screens/Home'
@@ -15,6 +15,14 @@ import { Settings } from './screens/Settings'
 import { AppProvider } from './store'
 import { play } from './sound'
 import { primeKeyboard } from './viewport'
+
+// โหมดฟิตโหลดแยกก้อน — ฝั่งเงินไม่ต้องโหลดโค้ดเวทเทรนนิ่ง
+const FitShell = lazy(() => import('../fit/ui/FitShell').then((m) => ({ default: m.FitShell })))
+const MODE_KEY = 'ruayyang-mode'
+const initialMode = (): AppMode => {
+  if (location.hash.startsWith('#fit-')) return 'fit'
+  try { return localStorage.getItem(MODE_KEY) === 'fit' ? 'fit' : 'money' } catch { return 'money' }
+}
 
 type Tab = 'home' | 'daily' | 'plan' | 'settings'
 const TABS: Tab[] = ['home', 'daily', 'plan', 'settings']
@@ -58,6 +66,7 @@ export function App() {
 
 function Shell({ backend }: { backend: Backend }) {
   const [tab, setTab] = useState<Tab>(tabFromHash)
+  const [mode, setModeState] = useState<AppMode>(initialMode)
   const [adding, setAdding] = useState(false)
   const [planMonth, setPlanMonth] = useState<MonthKey>(monthOf(bangkokToday()))
   const [ready, setReady] = useState(false)
@@ -82,11 +91,30 @@ function Shell({ backend }: { backend: Backend }) {
     setTab(t)
   }
 
+  const setMode = (m: AppMode) => {
+    if (m === mode) return
+    try { localStorage.setItem(MODE_KEY, m) } catch { /* private mode เขียนไม่ได้ก็ไม่เป็นไร */ }
+    history.replaceState(null, '', m === 'fit' ? '#fit-today' : `#${tab}`)
+    play('pop')
+    setModeState(m)
+  }
+
   if (!ready) return <div className="loading"><div className="spinner" /></div>
+
+  if (mode === 'fit') {
+    return (
+      <div className="app">
+        <Brandbar mode={mode} onMode={setMode} />
+        <Suspense fallback={<div className="loading"><div className="spinner" /></div>}>
+          <FitShell repo={backend.fit} />
+        </Suspense>
+      </div>
+    )
+  }
 
   return (
     <div className="app">
-      <Brandbar />
+      <Brandbar mode={mode} onMode={setMode} />
       <main className="scroller" ref={scroller}>
         {tab === 'home' && <Home onOpenPlan={(m) => { setPlanMonth(m ?? monthOf(bangkokToday())); go('plan') }} />}
         {tab === 'daily' && <Daily />}
