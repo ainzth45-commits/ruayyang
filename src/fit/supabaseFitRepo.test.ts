@@ -1,30 +1,50 @@
 // isReady: ตัดสินว่าแอปจริงจะแสดงสวิตช์โหมดฟิตไหม (ยังไม่รัน migration = ไม่แสดง)
-import { describe, expect, it, vi } from 'vitest'
-import type { SupabaseClient } from '@supabase/supabase-js'
+// ใช้ supabase-js ตัวจริง + fetch ปลอม เพื่อให้ผ่านการแปลงคำตอบของ postgrest-js จริง (เคยพลาดเพราะ HEAD ไม่มี body)
+import { createClient } from '@supabase/supabase-js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SupabaseFitRepo } from './supabaseFitRepo'
 
-function client(result: { error: { code?: string; message: string } | null } | Error) {
-  const limit = vi.fn(async () => { if (result instanceof Error) throw result; return result })
-  const select = vi.fn(() => ({ limit }))
-  const from = vi.fn(() => ({ select }))
-  return { sb: { from } as unknown as SupabaseClient, from, select }
-}
+afterEach(() => vi.restoreAllMocks())
 
-describe('SupabaseFitRepo.isReady', () => {
-  it('is ready when the fit table answers', async () => {
-    const c = client({ error: null })
-    expect(await new SupabaseFitRepo(c.sb).isReady()).toBe(true)
-    expect(c.from).toHaveBeenCalledWith('fit_templates')
-    expect(c.select).toHaveBeenCalledWith('id', { head: true, count: 'exact' })
-  })
-  it('is not ready when the migration has not run (table missing)', async () => {
+function repoWith(respond: (req: { method: string; url: string }) => Response | Promise<Response>) {
+  const seen: { method: string; url: string }[] = []
+  const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = { method: (init?.method ?? 'GET').toUpperCase(), url: String(input instanceof Request ? input.url : input) }
+    seen.push(req)
+    return respond(req)
+  }
+  const sb = createClient('https://example.supabase.co', 'anon-test-key', { global: { fetch: fakeFetch as typeof fetch }, auth: { persistSession: false, autoRefreshToken: false } })
+  return { repo: new SupabaseFitRepo(sb), seen }
+}
+const json = (status: number, body: unknown) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const missingTable = (req: { method: string }) => req.method === 'HEAD'
+  ? new Response(null, { status: 404 })
+  : json(404, { code: 'PGRST205', details: null, hint: null, message: "Could not find the table 'public.fit_templates' in the schema cache" })
+
+describe('SupabaseFitRepo.isReady (real postgrest-js)', () => {
+  it('is NOT ready when the fit tables are missing (404 PGRST205)', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await new SupabaseFitRepo(client({ error: { code: 'PGRST205', message: "Could not find the table 'public.fit_templates'" } }).sb).isReady()).toBe(false)
-    expect(await new SupabaseFitRepo(client({ error: { code: '42P01', message: 'relation "fit_templates" does not exist' } }).sb).isReady()).toBe(false)
+    const { repo, seen } = repoWith(missingTable)
+    expect(await repo.isReady()).toBe(false)
+    expect(seen[0].method).toBe('GET') // HEAD ไม่มี body → postgrest-js กลืน 404 เป็น 204
+    expect(seen[0].url).toContain('/rest/v1/fit_templates')
   })
-  it('stays hidden instead of throwing when the check itself fails', async () => {
+
+  it('is ready when the table answers, even with no visible rows (RLS / empty)', async () => {
+    expect(await repoWith(() => json(200, [])).repo.isReady()).toBe(true)
+    expect(await repoWith(() => json(200, [{ id: 'x' }])).repo.isReady()).toBe(true)
+  })
+
+  it('stays hidden instead of throwing when the check fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await new SupabaseFitRepo(client({ error: { code: '500', message: 'boom' } }).sb).isReady()).toBe(false)
-    expect(await new SupabaseFitRepo(client(new Error('Failed to fetch')).sb).isReady()).toBe(false)
+    expect(await repoWith(() => json(500, { code: 'XX000', message: 'boom' })).repo.isReady()).toBe(false)
+    expect(await repoWith(() => { throw new TypeError('Failed to fetch') }).repo.isReady()).toBe(false)
+  })
+
+  it('documents why HEAD is not used: postgrest-js turns a body-less 404 into success', async () => {
+    const { repo } = repoWith(missingTable)
+    const sb = (repo as unknown as { sb: ReturnType<typeof createClient> }).sb
+    const head = await sb.from('fit_templates').select('id', { head: true, count: 'exact' }).limit(1)
+    expect(head.error).toBeNull() // ถ้าวันหนึ่ง postgrest-js เลิกทำแบบนี้ เทสนี้จะแจ้งให้รู้
   })
 })

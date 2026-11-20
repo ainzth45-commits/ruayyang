@@ -49,7 +49,9 @@ export class SupabaseFitRepo implements FitRepo {
 
   async isReady() {
     try {
-      const { error } = await this.sb.from('fit_templates').select('id', { head: true, count: 'exact' }).limit(1)
+      // ห้ามใช้ head:true — คำตอบ HEAD ไม่มี body, postgrest-js จะแปลง 404 (ไม่มีตาราง) เป็น 204 ไม่มี error
+      // GET ธรรมดา: ไม่มีตาราง = error PGRST205 · มีตารางแต่ยังว่าง/RLS กรองหมด = [] ไม่มี error (พร้อม)
+      const { error } = await this.sb.from('fit_templates').select('id').limit(1)
       if (!error) return true
       // PGRST205 = ไม่มีตารางใน schema cache · 42P01 = relation does not exist → ยังไม่ได้รัน migration โหมดฟิต
       if (!['PGRST205', '42P01'].includes(error.code ?? '')) console.warn('เช็กฐานข้อมูลโหมดฟิตไม่สำเร็จ', error.code)
