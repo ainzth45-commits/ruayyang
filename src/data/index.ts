@@ -1,8 +1,10 @@
+import type { FitRepo } from '../fit/repo'
 import type { Auth, Repo } from './repo'
 
 export interface Backend {
   repo: Repo
   auth: Auth
+  fit: FitRepo
 }
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -23,14 +25,15 @@ export function createBackend(): Promise<Backend> {
 
 async function build(): Promise<Backend> {
   if (!isLocalMode) {
-    const [{ createClient }, { SupabaseRepo, SupabaseAuth }] = await Promise.all([
+    const [{ createClient }, { SupabaseRepo, SupabaseAuth }, { SupabaseFitRepo }] = await Promise.all([
       import('@supabase/supabase-js'),
       import('./supabaseRepo'),
+      import('../fit/supabaseFitRepo'),
     ])
     const sb = createClient(url!, key!, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: 'ledger-auth' },
     })
-    return { repo: new SupabaseRepo(sb), auth: new SupabaseAuth(sb) }
+    return { repo: new SupabaseRepo(sb), auth: new SupabaseAuth(sb), fit: new SupabaseFitRepo(sb) }
   }
 
   // เงื่อนไข DEV ตรงๆ ให้ bundler ตัดโมดูล local (และ seed ส่วนตัว) ออกจาก production build

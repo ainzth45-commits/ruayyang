@@ -1,7 +1,7 @@
 // เสียงในแอป — สังเคราะห์ด้วย Web Audio (ไม่มีไฟล์เสียง/ลิขสิทธิ์) เสียงเบา สั้น เฉพาะจังหวะสำคัญ
 // iOS: ใช้ audioSession "ambient" → ปิดเสียงตามสวิตช์เงียบ และไม่ตัดเพลงที่ฟังอยู่
 
-export type SoundName = 'coin' | 'stash' | 'kaching' | 'scan' | 'save' | 'pop' | 'delete' | 'warn' | 'error' | 'welcome'
+export type SoundName = 'coin' | 'stash' | 'kaching' | 'scan' | 'save' | 'pop' | 'delete' | 'warn' | 'error' | 'welcome' | 'rest'
 
 type Build = (ctx: BaseAudioContext, out: AudioNode, t: number) => number // คืนความยาว (วินาที)
 
@@ -101,6 +101,14 @@ const SOUNDS: Record<SoundName, Build> = {
     tone(c, out, { f: 233, f2: 196, t, dur: 0.16, gain: 0.12, type: 'triangle' })
     tone(c, out, { f: 196, f2: 165, t: t + 0.17, dur: 0.22, gain: 0.12, type: 'triangle' })
     return 0.42
+  },
+  // โหมดฟิต: หมดเวลาพัก — ระฆังสามจังหวะ ดังกว่าเสียงอื่นเพราะอาจวางเครื่องห่างตัว
+  rest: (c, out, t) => {
+    ;[0, 0.22, 0.44].forEach((d, i) => {
+      tone(c, out, { f: i === 2 ? 1318.5 : 987.8, t: t + d, dur: i === 2 ? 0.6 : 0.18, gain: 0.2, type: 'triangle', attack: 0.003 })
+      tone(c, out, { f: i === 2 ? 2637 : 1975.5, t: t + d, dur: 0.2, gain: 0.05 })
+    })
+    return 1.1
   },
   // ล็อกอินสำเร็จ: อาร์เปจจิโอ C–E–G
   welcome: (c, out, t) => {
