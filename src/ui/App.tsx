@@ -64,9 +64,11 @@ export function App() {
   )
 }
 
-function Shell({ backend }: { backend: Backend }) {
+export function Shell({ backend }: { backend: Backend }) {
   const [tab, setTab] = useState<Tab>(tabFromHash)
   const [mode, setModeState] = useState<AppMode>(initialMode)
+  // โหมดฟิตเปิดได้เมื่อฐานข้อมูลมีตารางแล้วเท่านั้น (null = กำลังเช็ก) — รัน migration แล้วสวิตช์โผล่เอง ไม่ต้องแก้โค้ด
+  const [fitReady, setFitReady] = useState<boolean | null>(null)
   const [adding, setAdding] = useState(false)
   const [planMonth, setPlanMonth] = useState<MonthKey>(monthOf(bangkokToday()))
   const [ready, setReady] = useState(false)
@@ -76,6 +78,12 @@ function Shell({ backend }: { backend: Backend }) {
     ensureDefaultCategories(backend.repo)
       .catch((e) => console.error('สร้างหมวดเริ่มต้นไม่สำเร็จ', e))
       .finally(() => setReady(true))
+  }, [backend])
+
+  useEffect(() => {
+    let alive = true
+    backend.fit.isReady().then((ok) => alive && setFitReady(ok), () => alive && setFitReady(false))
+    return () => { alive = false }
   }, [backend])
 
   useEffect(() => {
@@ -99,12 +107,13 @@ function Shell({ backend }: { backend: Backend }) {
     setModeState(m)
   }
 
-  if (!ready) return <div className="loading"><div className="spinner" /></div>
+  if (!ready || (mode === 'fit' && fitReady === null)) return <div className="loading"><div className="spinner" /></div>
+  const onMode = fitReady ? setMode : undefined
 
-  if (mode === 'fit') {
+  if (mode === 'fit' && fitReady) {
     return (
       <div className="app">
-        <Brandbar mode={mode} onMode={setMode} />
+        <Brandbar mode={mode} onMode={onMode} />
         <Suspense fallback={<div className="loading"><div className="spinner" /></div>}>
           <FitShell repo={backend.fit} />
         </Suspense>
@@ -114,7 +123,7 @@ function Shell({ backend }: { backend: Backend }) {
 
   return (
     <div className="app">
-      <Brandbar mode={mode} onMode={setMode} />
+      <Brandbar mode="money" onMode={onMode} />
       <main className="scroller" ref={scroller}>
         {tab === 'home' && <Home onOpenPlan={(m) => { setPlanMonth(m ?? monthOf(bangkokToday())); go('plan') }} />}
         {tab === 'daily' && <Daily />}

@@ -47,6 +47,19 @@ export class SupabaseFitRepo implements FitRepo {
     return id
   }
 
+  async isReady() {
+    try {
+      const { error } = await this.sb.from('fit_templates').select('id', { head: true, count: 'exact' }).limit(1)
+      if (!error) return true
+      // PGRST205 = ไม่มีตารางใน schema cache · 42P01 = relation does not exist → ยังไม่ได้รัน migration โหมดฟิต
+      if (!['PGRST205', '42P01'].includes(error.code ?? '')) console.warn('เช็กฐานข้อมูลโหมดฟิตไม่สำเร็จ', error.code)
+      return false
+    } catch (e) {
+      console.warn('เช็กฐานข้อมูลโหมดฟิตไม่สำเร็จ', e)
+      return false
+    }
+  }
+
   async listTemplates() {
     const { data, error } = await this.sb.from('fit_templates').select('id,name,sort,created_at').order('sort')
     if (error) fail(error, 'โหลดชุดท่า')
