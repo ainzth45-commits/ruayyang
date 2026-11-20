@@ -52,7 +52,8 @@
 
 .fit-ex-tools { margin-top: 8px; }
 .fit-ex-tools > div { display: flex; gap: 8px; }
-.fit-note { margin: 0 2px 8px; font-size: 13px; color: var(--text); background: var(--cream); border-radius: 12px; padding: 8px 10px; }
+.fit-note svg { flex: none; margin-top: 3px; color: var(--gold-2); }
+.fit-note { display: flex; gap: 6px; margin: 0 2px 8px; font-size: 13px; color: var(--text); background: var(--cream); border-radius: 12px; padding: 8px 10px; }
 .fit-tool { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 12.5px; color: var(--holo); text-decoration: none; }
 .fit-tool.danger { color: var(--bad); }
 .fit-tool:disabled { opacity: .5; }
@@ -165,6 +166,7 @@ html.kb-open .fit-restbar { display: none; }
 .fit-cal .d.today { background: #fff; box-shadow: inset 0 0 0 1.5px var(--holo); }
 .fit-cal .d.is-today { box-shadow: inset 0 0 0 2px var(--gold); }
 .fit-cal .d.swapped::after { content: ''; position: absolute; top: 5px; right: 6px; width: 5px; height: 5px; border-radius: 50%; background: #6b5bd2; }
+.fit-cal .d.none { background: #fff; color: var(--dim); }
 .fit-cal .d.out { opacity: .35; }
 .fit-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--muted); margin: 10px 2px 0; }
 .fit-legend span { display: inline-flex; align-items: center; gap: 5px; }

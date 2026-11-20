@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  activeRest, AUTO_CLOSE_MS, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
+  activeRest, AUTO_CLOSE_MS, planStart, cleanVideoUrl, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
   nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
 } from './logic'
 import type { FitSchedule, FitSession, FitSet, PlanSnapshot } from './types'
@@ -133,17 +133,28 @@ describe('previous performance and remembered weight', () => {
 })
 
 describe('history status', () => {
+  const SINCE = '2026-11-01'
+  it('does not count days before the plan existed as missed', () => {
+    const since = planStart([{ createdAt: '2026-11-20T10:00:00Z' }], [])
+    expect(since).toBe('2026-11-20')
+    expect(planStart([{ createdAt: '2026-11-19T18:30:00Z' }], [])).toBe('2026-11-20') // 01:30 เวลาไทย
+    expect(planStart([{ createdAt: '2026-11-20T10:00:00Z' }], [{ date: '2026-11-10' }])).toBe('2026-11-10')
+    expect(planStart([], [])).toBeNull()
+    expect(dayStatus('2026-11-19', '2026-11-25', week, undefined, [], since).kind).toBe('none')
+    expect(dayStatus('2026-11-20', '2026-11-25', { ...week, 5: 'pull' }, undefined, [], since).kind).toBe('missed')
+    expect(dayStatus('2026-11-19', '2026-11-25', week, undefined, [], null).kind).toBe('none')
+  })
   const week: FitSchedule = { ...emptySchedule(), 1: 'push', 2: 'pull', 4: 'push', 5: 'pull', 6: 'leg' }
   const fullSets = [set('bench', 1, 0, 0), set('bench', 2, 0, 0), set('raise', 1, 0, 0), set('raise', 2, 0, 0)]
   it('marks full, partial, missed, rest, today and upcoming days', () => {
     const today = '2026-11-25' // พุธ (วันพัก)
     expect(dayStatus('2026-11-23', today, week, session(), fullSets)).toEqual({ kind: 'full', scheduledTemplateId: 'push', swapped: false })
     expect(dayStatus('2026-11-23', today, week, session(), fullSets.slice(0, 3)).kind).toBe('partial')
-    expect(dayStatus('2026-11-24', today, week, undefined, []).kind).toBe('missed')
-    expect(dayStatus('2026-11-25', today, week, undefined, []).kind).toBe('rest')
-    expect(dayStatus('2026-11-26', today, week, undefined, []).kind).toBe('upcoming')
-    expect(dayStatus('2026-11-29', today, week, undefined, []).kind).toBe('rest')
-    expect(dayStatus('2026-11-26', '2026-11-26', week, undefined, []).kind).toBe('today')
+    expect(dayStatus('2026-11-24', today, week, undefined, [], SINCE).kind).toBe('missed')
+    expect(dayStatus('2026-11-25', today, week, undefined, [], SINCE).kind).toBe('rest')
+    expect(dayStatus('2026-11-26', today, week, undefined, [], SINCE).kind).toBe('upcoming')
+    expect(dayStatus('2026-11-29', today, week, undefined, [], SINCE).kind).toBe('rest')
+    expect(dayStatus('2026-11-26', '2026-11-26', week, undefined, [], SINCE).kind).toBe('today')
   })
   it('flags a swapped or make-up workout without moving the weekly schedule', () => {
     const makeUp = session({ date: '2026-11-25', templateId: 'pull' })
@@ -158,7 +169,9 @@ describe('history status', () => {
   it('summarises the Monday–Sunday week', () => {
     const sessions = [session({ id: 'a', date: '2026-11-23' }), session({ id: 'b', date: '2026-11-24' }), session({ id: 'c', date: '2026-11-16' })]
     const sets = [...fullSets.map((s) => ({ ...s, sessionId: 'a' })), { ...fullSets[0], sessionId: 'b' }, { ...fullSets[0], sessionId: 'c' }]
-    expect(weekSummary('2026-11-26', week, sessions, sets)).toMatchObject({ start: '2026-11-23', plannedDays: 5, trainedDays: 2, setsDone: 5, setsPlanned: 8 })
+    expect(weekSummary('2026-11-26', week, sessions, sets, SINCE)).toMatchObject({ start: '2026-11-23', plannedDays: 5, trainedDays: 2, setsDone: 5, setsPlanned: 8 })
+    // สัปดาห์แรกของแผน (เริ่มศุกร์) นับเฉพาะวันฝึกตั้งแต่วันเริ่ม: ศ Pull + ส Leg
+    expect(weekSummary('2026-11-27', week, [], [], '2026-11-27').plannedDays).toBe(2)
   })
 })
 

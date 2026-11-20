@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Dumbbell, Wallet } from 'lucide-react'
 import { bangkokToday, daysInMonth, monthLabel, monthOf } from '../../domain/month'
 import avatar from '../assets/mascot-avatar.webp'
 
@@ -16,8 +17,8 @@ export function Brandbar({ mode = 'money', onMode }: { mode?: AppMode; onMode?: 
         {mode === 'fit' ? <span className="brand-name fit">ฟิตยัง<b>?</b></span> : <span className="brand-name">รวยยัง<b className="goldtext">?</b></span>}</div>
       {onMode && (
         <div className="modeswitch" role="group" aria-label="สลับโหมด">
-          <button type="button" aria-pressed={mode === 'money'} aria-label="โหมดเงิน" onClick={() => onMode('money')}>฿</button>
-          <button type="button" className="fit" aria-pressed={mode === 'fit'} aria-label="โหมดฟิต" onClick={() => onMode('fit')}>💪</button>
+          <button type="button" aria-pressed={mode === 'money'} aria-label="โหมดเงิน" onClick={() => onMode('money')}><Wallet size={17} strokeWidth={1.7} /></button>
+          <button type="button" className="fit" aria-pressed={mode === 'fit'} aria-label="โหมดฟิต" onClick={() => onMode('fit')}><Dumbbell size={17} strokeWidth={1.7} /></button>
         </div>
       )}
       <div className="daychip" aria-label={`วันที่ ${day} จาก ${total} วัน เหลือ ${total - day} วัน`}>

@@ -33,6 +33,8 @@ export class LocalFitRepo implements FitRepo {
   constructor(private kv: KV, private images: SlipStore) {
     const raw = kv.getItem(KEY)
     this.s = raw ? { ...empty(), ...JSON.parse(raw) } : empty()
+    // ข้อมูลก่อนมี createdAt → ถือว่าเริ่มแผนตอนนี้
+    this.s.templates = this.s.templates.map((t) => ({ ...t, createdAt: t.createdAt ?? new Date().toISOString() }))
   }
 
   private save() { this.kv.setItem(KEY, JSON.stringify(this.s)) }
@@ -40,10 +42,11 @@ export class LocalFitRepo implements FitRepo {
 
   async listTemplates() { return this.clone(this.s.templates) }
 
-  async saveTemplate(t: Omit<FitTemplate, 'id'> & { id?: string }) {
+  async saveTemplate(t: Omit<FitTemplate, 'id' | 'createdAt'> & { id?: string }) {
     validateTemplate(t)
-    const row: FitTemplate = { id: t.id ?? newId(), name: t.name.trim(), sort: t.sort }
-    if (t.id && !this.s.templates.some((x) => x.id === t.id)) throw new Error('ไม่พบชุดท่านี้')
+    const old = t.id ? this.s.templates.find((x) => x.id === t.id) : undefined
+    if (t.id && !old) throw new Error('ไม่พบชุดท่านี้')
+    const row: FitTemplate = { id: t.id ?? newId(), name: t.name.trim(), sort: t.sort, createdAt: old?.createdAt ?? new Date().toISOString() }
     this.s.templates = [...this.s.templates.filter((x) => x.id !== row.id), row]
     this.save()
     return this.clone(row)

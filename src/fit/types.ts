@@ -10,6 +10,8 @@ export interface FitTemplate {
   id: string
   name: string
   sort: number
+  /** เวลาสร้างชุด — ใช้หาวันเริ่มแผน (วันก่อนหน้านั้นไม่นับว่า "ไม่ได้ฝึก") */
+  createdAt: string
 }
 
 export interface FitExercise {
