@@ -1,6 +1,6 @@
 // ตรรกะโหมดฟิตแบบ pure function (ไม่มี I/O) — ทดสอบได้ทั้งหมดใน logic.test.ts
-import { addDays, bangkokToday } from '../domain/month'
-import type { DateKey } from '../domain/types'
+import { addDays, bangkokToday, daysInMonth } from '../domain/month'
+import type { DateKey, MonthKey } from '../domain/types'
 import { WEEKDAYS, type FitExercise, type FitSchedule, type FitSession, type FitSet, type FitSettings, type FitTemplate, type Grams, type PlannedExercise, type PlanSnapshot, type Weekday } from './types'
 
 /** ลืมกดจบ: ไม่มีเซ็ตใหม่เกินเวลานี้ ระบบถือว่าจบการฝึก */
@@ -16,6 +16,21 @@ export function weekdayOf(date: DateKey): Weekday {
   const [y, m, d] = date.split('-').map(Number)
   const js = new Date(Date.UTC(y, m - 1, d)).getUTCDay() // 0 = อาทิตย์
   return (js === 0 ? 7 : js) as Weekday
+}
+
+/**
+ * ช่องวันของปฏิทินรายเดือน เริ่มคอลัมน์แรกวันอาทิตย์ (เหมือนปฏิทินฝั่งเงิน) — เฉพาะการแสดงผล
+ * สัปดาห์ฝึก/สรุปสัปดาห์ยังเริ่มวันจันทร์ (weekStart) ไม่เปลี่ยน
+ */
+export function calendarDays(month: MonthKey): DateKey[] {
+  const first = `${month}-01`
+  const last = `${month}-${String(daysInMonth(month)).padStart(2, '0')}`
+  const sun0 = (d: DateKey) => weekdayOf(d) % 7 // อาทิตย์ = 0 … เสาร์ = 6
+  const start = addDays(first, -sun0(first))
+  const end = addDays(last, 6 - sun0(last))
+  const out: DateKey[] = []
+  for (let d = start; d <= end; d = addDays(d, 1)) out.push(d)
+  return out
 }
 
 /** วันจันทร์ของสัปดาห์ที่มีวันนี้ */

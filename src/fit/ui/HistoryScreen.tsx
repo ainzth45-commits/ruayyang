@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { addDays, bangkokToday, dateLabel, daysInMonth, monthOf } from '../../domain/month'
+import { addDays, bangkokToday, dateLabel, monthOf, WEEKDAYS_SHORT } from '../../domain/month'
 import type { DateKey, MonthKey } from '../../domain/types'
 import { MonthSwitcher } from '../../ui/components/MonthSwitcher'
 import { PageHeader } from '../../ui/components/PageHeader'
 import { Sheet } from '../../ui/components/Sheet'
 import { useApp } from '../../ui/store'
-import { dayStatus, elapsedMs, formatDuration, formatKg, planStart, progress, setsOf, weekdayOf, weekSummary, type DayKind } from '../logic'
+import { calendarDays, dayStatus, elapsedMs, formatDuration, formatKg, planStart, progress, setsOf, weekSummary, type DayKind } from '../logic'
 import type { FitSession, FitSet } from '../types'
 import { useFit } from './FitContext'
 import { ExName } from './parts'
@@ -20,9 +20,10 @@ export function HistoryScreen() {
   const [open, setOpen] = useState<DateKey | null>(null)
 
   // โหลดทั้งเดือน + เผื่อหัว/ท้ายสัปดาห์ (ปฏิทินเริ่มจันทร์) · โหลดใหม่เมื่อข้อมูลวันนี้เปลี่ยน
-  const first = `${month}-01`
-  const gridStart = addDays(first, 1 - weekdayOf(first))
-  const gridEnd = addDays(`${month}-${String(daysInMonth(month)).padStart(2, '0')}`, 7 - weekdayOf(`${month}-${String(daysInMonth(month)).padStart(2, '0')}`))
+  // ปฏิทินเริ่มวันอาทิตย์เหมือนฝั่งเงิน (แสดงผลเท่านั้น สัปดาห์ฝึกยังเริ่มวันจันทร์)
+  const days = calendarDays(month)
+  const gridStart = days[0]
+  const gridEnd = days[days.length - 1]
   useEffect(() => {
     let alive = true
     repo.listSessions(addDays(gridStart, -7), gridEnd)
@@ -44,8 +45,6 @@ export function HistoryScreen() {
   const C = 2 * Math.PI * R
   const ratio = week.plannedDays ? Math.min(1, week.trainedDays / week.plannedDays) : 0
 
-  const days: DateKey[] = []
-  for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) days.push(d)
   const status = (d: DateKey) => {
     const s = sessions.find((x) => x.date === d)
     return { s, st: dayStatus(d, today, schedule, s, s ? sets.filter((x) => x.sessionId === s.id) : [], since) }
@@ -70,7 +69,7 @@ export function HistoryScreen() {
 
       <div className="title-row" style={{ margin: '20px 0 10px' }}><div className="section-head" style={{ margin: 0, flex: 1 }}><h2>ปฏิทิน</h2></div><MonthSwitcher month={month} onChange={setMonth} /></div>
       <div className="fit-cal" role="grid" aria-label="ปฏิทินการฝึก">
-        {['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'].map((h) => <span key={h} className="h">{h}</span>)}
+        {WEEKDAYS_SHORT.map((h) => <span key={h} className="h">{h}</span>)}
         {days.map((d) => {
           const { s, st } = status(d)
           const inMonth = monthOf(d) === month
