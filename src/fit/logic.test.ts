@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, splitName, targetSet, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
-  nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
+  calendarDays, nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
 } from './logic'
 import type { FitSchedule, FitSession, FitSet, PlanSnapshot } from './types'
 
@@ -209,5 +209,25 @@ describe('exercise names', () => {
     expect(splitName('  RDL  ')).toEqual({ main: 'RDL', sub: null })
     expect(splitName('Row (a) (b)')).toEqual({ main: 'Row (a)', sub: 'b' })
     expect(splitName('(ปีกหลัง)')).toEqual({ main: '(ปีกหลัง)', sub: null })
+  })
+})
+
+describe('calendarDays (Sunday-first like the money calendar)', () => {
+  it('starts on the Sunday on/before the 1st and ends on the Saturday on/after the last day', () => {
+    const nov = calendarDays('2026-11') // 1 พ.ย. 2026 = อาทิตย์ · 30 พ.ย. = จันทร์
+    expect(nov[0]).toBe('2026-11-01')
+    expect(nov.at(-1)).toBe('2026-12-05')
+    expect(nov).toHaveLength(35)
+    const dec = calendarDays('2026-12') // 1 ธ.ค. = อังคาร · 31 ธ.ค. = พฤหัส
+    expect(dec[0]).toBe('2026-11-29')
+    expect(dec.at(-1)).toBe('2027-01-02')
+    expect(dec.length % 7).toBe(0)
+  })
+  it('puts every Sunday in the first column and Monday (Push day) in the second', () => {
+    const days = calendarDays('2027-02')
+    days.forEach((d, i) => expect(weekdayOf(d)).toBe(i % 7 === 0 ? 7 : i % 7))
+  })
+  it('does not move the training week: the week summary still runs Monday–Sunday', () => {
+    expect(weekStart('2026-11-29')).toBe('2026-11-23') // อาทิตย์ยังเป็นวันสุดท้ายของสัปดาห์ฝึก
   })
 })
