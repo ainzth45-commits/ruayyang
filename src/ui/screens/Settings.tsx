@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { ChevronDown, Download, LogOut, PiggyBank, Plus, RotateCcw, TableProperties } from 'lucide-react'
 import { formatBaht, parseMoneyInput, sanitizeText } from '../../domain/money'
 import { bangkokToday, monthLabel, monthOf } from '../../domain/month'
-import { addItemToExistingMonths, applyDefaultToFuture, removeItem, stopItem } from '../../domain/plan'
+import { addItemToExistingMonths, applyDefaultToFuture, fillWidenedRange, removeItem, stopItem } from '../../domain/plan'
 import type { Category, ItemKind, MonthEntry, RecurringItem } from '../../domain/types'
 import { isLocalMode } from '../../data'
 import { Money } from '../components/Money'
 import { EntrySheet } from '../components/EntrySheet'
+import { AmountAdjust } from '../components/AmountAdjust'
 import { ItemMonthlySheet } from '../components/ItemMonthlySheet'
 import { ConfirmButton, Sheet } from '../components/Sheet'
 import { PageHeader } from '../components/PageHeader'
@@ -205,15 +206,17 @@ function ItemSheet({ item, count, onClose }: { item: RecurringItem | null; count
       const base = { name: clean, kind, isEstimate: estimate, startMonth: start, endMonth: end || null, sort: item?.sort ?? count, archived: false }
       if (item && amountChanged && applyFuture) {
         await applyDefaultToFuture(repo, { ...item, ...base }, p.value, thisMonth)
+        await fillWidenedRange(repo, item, { ...item, ...base, defaultAmount: p.value })
       } else {
         const saved = await repo.saveItem({ id: item?.id, ...base, defaultAmount: p.value })
         if (!item) await addItemToExistingMonths(repo, saved) // รายการใหม่ → ลงเดือนที่เปิดไว้แล้วด้วย
+        else await fillWidenedRange(repo, item, saved) // ยืดช่วง → เติมเดือนที่เปิดไว้แล้วในช่วงที่เพิ่ม
       }
       onClose()
     }, 'บันทึกแล้ว', 'save')
 
   if (item && monthlyEntry) return <EntrySheet key={monthlyEntry.id} entry={monthlyEntry} item={item} onClose={() => setMonthlyEntry(null)} />
-  if (item && history) return <ItemMonthlySheet item={item} currentMonth={thisMonth} onSelect={setMonthlyEntry} onClose={() => setHistory(false)} />
+  if (item && history) return <ItemMonthlySheet item={item} currentMonth={thisMonth} onSelect={setMonthlyEntry} onExtended={(saved) => setEnd(saved.endMonth ?? '')} onClose={() => setHistory(false)} />
 
   return (
     <Sheet title={item ? 'แก้ไขรายการประจำ' : 'เพิ่มรายการประจำ'} onClose={onClose}>
@@ -227,6 +230,7 @@ function ItemSheet({ item, count, onClose }: { item: RecurringItem | null; count
         <span>ยอดตั้งต้นต่อเดือน (บาท)</span>
         <input className={`input num ${p.ok || amount === '' ? '' : 'err'}`} {...moneyInputProps} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
       </label>
+      {item && <AmountAdjust value={amount} onChange={setAmount} disabled={busy} />}
       {amountChanged && (
         <div className="switch">
           <span style={{ fontSize: 14 }}>ใช้ยอดใหม่กับเดือนที่ยังไม่จ่าย<br /><span className="muted" style={{ fontSize: 12 }}>ตั้งแต่ {monthLabel(thisMonth)} เป็นต้นไป</span></span>

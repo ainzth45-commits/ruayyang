@@ -57,3 +57,15 @@ export function formatBaht(v: Satang, opts: { decimals?: boolean } = {}): string
   if (!decimals) return `${sign}${Math.round(a / 100).toLocaleString('en-US')}`
   return `${sign}${whole}.${String(a % 100).padStart(2, '0')}`
 }
+
+/** ปุ่ม +/− : เอายอดเดิมบวก/ลบจำนวนที่พิมพ์ → ยอดใหม่ (ติดลบ/เกินเพดานไม่ได้) */
+export function adjustMoney(current: string, delta: string, sign: 1 | -1): ParseResult {
+  const base = parseMoneyInput(current, { allowZero: true })
+  if (!base.ok) return { ok: false, error: 'ยอดเดิมไม่ถูกต้อง' }
+  const d = parseMoneyInput(delta)
+  if (!d.ok) return d
+  const value = base.value + sign * d.value
+  if (value < 0) return { ok: false, error: 'ลบแล้วติดลบ — ใส่จำนวนไม่เกินยอดเดิม' }
+  if (value > MAX_SATANG) return { ok: false, error: 'จำนวนเงินสูงเกินไป' }
+  return { ok: true, value }
+}

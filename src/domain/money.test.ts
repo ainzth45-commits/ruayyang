@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBaht, parseMoneyInput, sanitizeText, toSatang, fromSatang, MAX_SATANG } from './money'
+import { adjustMoney, formatBaht, parseMoneyInput, sanitizeText, toSatang, fromSatang, MAX_SATANG } from './money'
 
 describe('parseMoneyInput', () => {
   it.each([
@@ -53,5 +53,22 @@ describe('sanitizeText', () => {
     expect(sanitizeText('  ข้าว​ มัน  ไก่  ')).toBe('ข้าว มัน ไก่')
     expect(sanitizeText('a'.repeat(300), 10)).toBe('a'.repeat(10))
     expect(sanitizeText('   ')).toBe('')
+  })
+})
+
+describe('adjustMoney (+/− from the current amount)', () => {
+  it('adds and subtracts in satang without float drift', () => {
+    expect(adjustMoney('1,000.10', '0.20', 1)).toEqual({ ok: true, value: 100030 })
+    expect(adjustMoney('1,000.10', '200', -1)).toEqual({ ok: true, value: 80010 })
+    expect(adjustMoney('0.00', '๓๕๐', 1)).toEqual({ ok: true, value: 35000 })
+    expect(adjustMoney('500', '500', -1)).toEqual({ ok: true, value: 0 })
+  })
+  it('rejects negatives, over-limit, bad or empty input', () => {
+    expect(adjustMoney('100', '100.01', -1)).toMatchObject({ ok: false, error: expect.stringContaining('ติดลบ') })
+    expect(adjustMoney(formatBaht(MAX_SATANG), '0.01', 1)).toMatchObject({ ok: false, error: 'จำนวนเงินสูงเกินไป' })
+    expect(adjustMoney('abc', '10', 1)).toMatchObject({ ok: false, error: 'ยอดเดิมไม่ถูกต้อง' })
+    expect(adjustMoney('100', '', 1)).toMatchObject({ ok: false })
+    expect(adjustMoney('100', '0', 1)).toMatchObject({ ok: false })
+    expect(adjustMoney('100', '-5', 1)).toMatchObject({ ok: false })
   })
 })

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LocalRepo, memoryKV, memorySlipStore } from '../../data/localRepo'
 import type { Auth } from '../../data/repo'
@@ -15,7 +15,7 @@ const auth: Auth = {
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-async function setup(options: { empty?: boolean; failFirst?: boolean; startMonth?: string } = {}) {
+async function setup(options: { empty?: boolean; failFirst?: boolean; startMonth?: string; onExtended?: (item: unknown) => void } = {}) {
   const repo = new LocalRepo(memoryKV(), memorySlipStore())
   const item = await repo.saveItem({ name: 'ค่าไฟทดสอบ', kind: 'expense', defaultAmount: 999_999, isEstimate: true, startMonth: options.startMonth ?? '2026-09', endMonth: '2026-12', sort: 0, archived: false })
   const other = await repo.saveItem({ name: 'บิลอื่น', kind: 'expense', defaultAmount: 99_999, isEstimate: false, startMonth: '2026-09', endMonth: null, sort: 1, archived: false })
@@ -32,7 +32,7 @@ async function setup(options: { empty?: boolean; failFirst?: boolean; startMonth
   const create = vi.spyOn(repo, 'insertEntriesIfAbsent')
   const onSelect = vi.fn()
   const onClose = vi.fn()
-  const tree = createElement(AppProvider, { repo, auth, user: { id: 'local', email: 'test@example.invalid' }, children: createElement(ItemMonthlySheet, { item, currentMonth: '2026-10', onSelect, onClose }) })
+  const tree = createElement(AppProvider, { repo, auth, user: { id: 'local', email: 'test@example.invalid' }, children: createElement(ItemMonthlySheet, { item, currentMonth: '2026-10', onSelect, onClose, onExtended: options.onExtended }) })
   const view = render(tree)
   return { repo, item, list, update, create, onSelect, onClose, view }
 }
@@ -89,5 +89,17 @@ describe('same recurring bill across months', () => {
     expect(screen.queryByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })).toBeNull()
     expect(update).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('adds the month after the latest one with its amount and reports the new end month', async () => {
+    const onExtended = vi.fn()
+    const { repo, item } = await setup({ onExtended })
+    await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
+    fireEvent.click(screen.getByRole('button', { name: /เพิ่มเดือน ก\.พ\. 2027/ }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })).getAllByRole('button')).toHaveLength(5))
+    const feb = (await repo.listEntries('2027-02', '2027-02')).filter((e) => e.itemId === item.id)
+    expect(feb).toEqual([expect.objectContaining({ amount: 90_000, paid: false })])
+    expect(onExtended).toHaveBeenCalledWith(expect.objectContaining({ id: item.id, endMonth: '2027-02' }))
+    expect(await screen.findByRole('button', { name: /เพิ่มเดือน มี\.ค\. 2027/ })).toBeTruthy()
   })
 })
