@@ -6,6 +6,7 @@ import { discardReceiptUploads, entryReceipts, receiptPaymentCheck, saveReceiptC
 import type { MonthEntry, ReceiptCheckMode, ReceiptEvidence, RecurringItem } from '../../domain/types'
 import { useAction, useApp } from '../store'
 import { blurOnEnter, moneyInputProps, textInputProps } from '../inputs'
+import { AmountAdjust } from './AmountAdjust'
 import { ReceiptAttachment } from './ReceiptAttachment'
 import { ConfirmButton, Sheet } from './Sheet'
 
@@ -54,6 +55,7 @@ export function EntrySheet({ entry, item, onClose }: { entry: MonthEntry; item: 
         </div>
       </div>
       {!p.ok && <div className="err-text" style={{ marginTop: -10, marginBottom: 12 }}>{p.error}</div>}
+      <AmountAdjust value={amount} onChange={setAmount} disabled={locked} />
       <div className="switch">
         <span>{isIncome ? 'ได้รับแล้ว' : 'จ่ายแล้ว'}{item?.isEstimate && !isIncome && <span className="muted" style={{ fontSize: 12 }}> — แก้เป็นยอดจริงก่อนติ๊ก</span>}</span>
         <button className="toggle" role="switch" aria-checked={paid} aria-label="จ่ายแล้ว" onClick={() => setPaid(!paid)} />

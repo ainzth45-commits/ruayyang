@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { LocalRepo, memoryKV, memorySlipStore } from '../data/localRepo'
-import { applyDefaultToFuture, DEFAULT_CATEGORIES, ensureDefaultCategories, ensureMonths, importSeed, removeItem, stopItem, type Seed } from './plan'
+import { applyDefaultToFuture, DEFAULT_CATEGORIES, ensureDefaultCategories, ensureMonths, extendItemOneMonth, fillWidenedRange, importSeed, removeItem, stopItem, type Seed } from './plan'
 import type { RecurringItem } from './types'
 
 let repo: LocalRepo
@@ -170,5 +170,74 @@ describe('stopItem / removeItem (บั๊กจริง 2026-10-26: กดเ�
     await removeItem(repo, item, '2026-10')
     expect(await repo.listEntries('2026-01', '2027-12')).toEqual([])
     expect((await repo.listItems())[0].archived).toBe(true)
+  })
+})
+
+describe('extending a recurring item', () => {
+  const item = { ...base, startMonth: '2026-10', endMonth: '2026-12' }
+
+  it('fills already-opened months only in the newly added range', async () => {
+    const it0 = await repo.saveItem(item)
+    await ensureMonths(repo, '2026-09', '2027-03') // เปิดล่วงหน้าแล้ว → ต.ค.–ธ.ค. มียอด ม.ค.–มี.ค. ไม่มี
+    const dec = (await repo.listEntries('2026-12', '2026-12'))[0]
+    await repo.deleteEntries([dec.id]) // เดือนที่เจ้าของเอาออกเองในช่วงเดิม ต้องไม่ถูกเติมกลับ
+    const saved = await repo.saveItem({ ...it0, endMonth: '2027-02' })
+    expect(await fillWidenedRange(repo, it0, saved)).toBe(2)
+    const months = (await repo.listEntries('2026-01', '2027-12')).map((e) => e.month).sort()
+    expect(months).toEqual(['2026-10', '2026-11', '2027-01', '2027-02'])
+  })
+
+  it('fills to the last opened month when the end becomes open-ended, and earlier start too', async () => {
+    const it0 = await repo.saveItem(item)
+    await ensureMonths(repo, '2026-08', '2027-02')
+    const saved = await repo.saveItem({ ...it0, startMonth: '2026-09', endMonth: null })
+    expect(await fillWidenedRange(repo, it0, saved)).toBe(3)
+    expect((await repo.listEntries('2026-01', '2027-12')).map((e) => e.month).sort()).toEqual(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02'])
+  })
+
+  it('adds nothing when the range shrinks or stays the same', async () => {
+    const it0 = await repo.saveItem(item)
+    await ensureMonths(repo, '2026-09', '2027-03')
+    expect(await fillWidenedRange(repo, it0, await repo.saveItem({ ...it0, endMonth: '2026-11' }))).toBe(0)
+    expect(await fillWidenedRange(repo, it0, it0)).toBe(0)
+    expect((await repo.listEntries('2026-01', '2027-12')).length).toBe(3)
+  })
+
+  it('adds the month after the latest entry with the latest amount and extends the end month', async () => {
+    const it0 = await repo.saveItem(item)
+    await ensureMonths(repo, '2026-10', '2027-03')
+    const dec = (await repo.listEntries('2026-12', '2026-12'))[0]
+    await repo.updateEntry(dec.id, { amount: 50000, paid: true })
+    const r = await extendItemOneMonth(repo, it0)
+    expect(r.month).toBe('2027-01')
+    expect(r.amount).toBe(50000)
+    expect(r.item.endMonth).toBe('2027-01')
+    expect((await repo.listItems()).find((x) => x.id === it0.id)?.endMonth).toBe('2027-01')
+    const jan = await repo.listEntries('2027-01', '2027-01')
+    expect(jan).toHaveLength(1)
+    expect(jan[0]).toMatchObject({ itemId: it0.id, amount: 50000, paid: false })
+    // กดซ้ำ = ต่ออีกเดือน ไม่ซ้ำเดือนเดิม
+    expect((await extendItemOneMonth(repo, r.item)).month).toBe('2027-02')
+    expect((await repo.listEntries('2026-01', '2027-12')).filter((e) => e.itemId === it0.id)).toHaveLength(5)
+  })
+
+  it('opens the new month in the plan when it was not opened yet, with other active items', async () => {
+    const it0 = await repo.saveItem(item)
+    const other = await repo.saveItem({ ...base, name: 'ค่าน้ำ', startMonth: '2026-01', endMonth: null })
+    await ensureMonths(repo, '2026-10', '2026-12')
+    const r = await extendItemOneMonth(repo, it0)
+    expect(r.month).toBe('2027-01')
+    expect((await repo.listMonths('2027-01', '2027-01')).map((m) => m.month)).toEqual(['2027-01'])
+    const jan = await repo.listEntries('2027-01', '2027-01')
+    expect(jan.map((e) => e.itemId).sort()).toEqual([it0.id, other.id].sort())
+  })
+
+  it('keeps an open-ended item open-ended and refuses deleted items', async () => {
+    const it0 = await repo.saveItem({ ...item, endMonth: null })
+    await ensureMonths(repo, '2026-10', '2026-11')
+    const r = await extendItemOneMonth(repo, it0)
+    expect(r.month).toBe('2026-12')
+    expect(r.item.endMonth).toBeNull()
+    await expect(extendItemOneMonth(repo, { ...it0, archived: true })).rejects.toThrow('รายการนี้ถูกลบแล้ว')
   })
 })

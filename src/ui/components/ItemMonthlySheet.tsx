@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CalendarPlus, ChevronRight } from 'lucide-react'
 import { entryStatus } from '../../domain/calc'
-import { monthLabel } from '../../domain/month'
+import { addMonths, monthLabel } from '../../domain/month'
+import { extendItemOneMonth } from '../../domain/plan'
 import type { MonthEntry, MonthKey, RecurringItem } from '../../domain/types'
-import { useApp, useLoad } from '../store'
+import { useAction, useApp, useLoad } from '../store'
 import { revealInScroller } from '../viewport'
 import { Money } from './Money'
 import { Sheet } from './Sheet'
@@ -11,13 +12,17 @@ import { Sheet } from './Sheet'
 const STATUS_LABEL = { paid: 'จ่ายแล้ว', estimate: 'ยอดประมาณ', pending: 'รอจ่าย' } as const
 
 /** ดูยอดที่ลงไว้ของรายการเดียวกันทุกเดือน โดยไม่สร้างหรือเขียนแผนเพิ่ม */
-export function ItemMonthlySheet({ item, currentMonth, onSelect, onClose }: {
+export function ItemMonthlySheet({ item: initial, currentMonth, onSelect, onExtended, onClose }: {
   item: RecurringItem
   currentMonth: MonthKey
   onSelect: (entry: MonthEntry) => void
+  /** ต่อเดือนแล้ว (เดือนสุดท้ายของรายการอาจเปลี่ยน) */
+  onExtended?: (item: RecurringItem) => void
   onClose: () => void
 }) {
   const { repo } = useApp()
+  const { busy, run } = useAction()
+  const [item, setItem] = useState(initial)
   const currentRow = useRef<HTMLButtonElement>(null)
   const scope = item.id
   const { data, loading, reload } = useLoad(async () => {
@@ -29,6 +34,15 @@ export function ItemMonthlySheet({ item, currentMonth, onSelect, onClose }: {
     }
   }, [scope])
   const current = data?.scope === scope ? data : null
+  const nextMonth = current ? (current.entries.length ? addMonths(current.entries[current.entries.length - 1].month, 1) : item.startMonth) : null
+
+  const extend = () =>
+    run(async () => {
+      const r = await extendItemOneMonth(repo, item)
+      setItem(r.item)
+      onExtended?.(r.item)
+      reload()
+    }, nextMonth ? `เพิ่ม ${monthLabel(nextMonth)} แล้ว` : 'เพิ่มแล้ว', 'save')
 
   useEffect(() => {
     if (currentRow.current) revealInScroller(currentRow.current)
@@ -69,6 +83,11 @@ export function ItemMonthlySheet({ item, currentMonth, onSelect, onClose }: {
             )
           })}
         </section>
+      )}
+      {current && nextMonth && !item.archived && (
+        <button type="button" className="btn ghost" style={{ marginTop: 14 }} disabled={busy} onClick={extend}>
+          <CalendarPlus size={18} /> เพิ่มเดือน {monthLabel(nextMonth)}
+        </button>
       )}
     </Sheet>
   )
