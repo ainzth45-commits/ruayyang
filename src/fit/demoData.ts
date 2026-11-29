@@ -12,6 +12,9 @@ import type { PlanSnapshot } from './types'
 /** 18:00 เวลาไทยของวันนั้น */
 const evening = (d: DateKey) => Date.parse(`${d}T11:00:00Z`)
 
+/** แผนตั้งต้นไม่ได้ตั้งน้ำหนัก → ข้อมูลจำลองใส่ดัมเบลพอสมจริง (ท่าแยกส่วนเบากว่า) */
+const demoWeight = (name: string) => (/raise|fly|curl|extension|kickback/i.test(name) ? 4000 : 12000)
+
 type Kind = 'full' | 'partial' | 'missed' | 'quick-full' | 'quick-partial'
 /** ย้อนหลังจากเมื่อวาน: วันฝึกตามแผนแต่ละวันได้สถานะตามลำดับนี้ (วนซ้ำ) */
 const PATTERN: Kind[] = ['quick-partial', 'full', 'missed', 'quick-full', 'full', 'partial', 'full', 'full']
@@ -46,7 +49,7 @@ export async function seedFitDemo(repo: FitRepo, today: DateKey): Promise<number
     for (const ex of list) {
       for (let n = 1; n <= ex.sets; n++) {
         const reps = n === ex.sets ? ex.repsMin : ex.repsMax
-        await repo.logSet({ sessionId: s.id, exerciseId: ex.id, setNo: n, reps, weightG: ex.weightG, loggedAt: new Date(at).toISOString(), restUntil: quick ? null : new Date(at + ex.restSec * 1000).toISOString() })
+        await repo.logSet({ sessionId: s.id, exerciseId: ex.id, setNo: n, reps, weightG: ex.weightG ?? demoWeight(ex.name), loggedAt: new Date(at).toISOString(), restUntil: quick ? null : new Date(at + ex.restSec * 1000).toISOString() })
         at += quick ? 60_000 : 45_000 + ex.restSec * 1000
       }
     }
@@ -61,3 +64,25 @@ export async function seedFitDemo(repo: FitRepo, today: DateKey): Promise<number
   }
   return added
 }
+
+/**
+ * ข้อมูลจำลองรุ่นแรก (v1) ใส่น้ำหนักว่าง = "ไม่ใช้ดัมเบล" ทำให้แผ่นบันทึกเองเดาผิด → ลบเฉพาะวันที่ v1 สร้าง แล้วใส่ใหม่
+ * จำวันของ v1 ได้จากเวลาที่ตั้งตายตัว (เริ่ม 18:00:00.000 ตรง / บันทึกเองเซ็ตแรก 10:00:00.000 ตรง เวลาไทย) — ที่กดเองไม่ถูกแตะ
+ */
+export async function removeV1Demo(repo: FitRepo, today: DateKey): Promise<number> {
+  const sessions = (await repo.listSessions(addDays(today, -16), addDays(today, -1)))
+  const sets = await repo.listSets(sessions.map((s) => s.id))
+  let removed = 0
+  for (const s of sessions) {
+    const mine = sets.filter((x) => x.sessionId === s.id)
+    const first = mine.reduce<string | null>((a, x) => (a === null || x.loggedAt < a ? x.loggedAt : a), null)
+    const v1 = (s.startedAt !== null && Date.parse(s.startedAt) === evening(s.date))
+      || (s.startedAt === null && first !== null && Date.parse(first) === Date.parse(`${s.date}T03:00:00Z`))
+    if (v1 && mine.length && mine.every((x) => x.weightG === null)) {
+      await repo.deleteSession(s.id)
+      removed++
+    }
+  }
+  return removed
+}
+

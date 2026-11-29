@@ -155,7 +155,16 @@ describe('log exercises played during the day without starting (boss 29 Nov)', (
     const sheet = await screen.findByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })
     const rows = within(sheet).getAllByRole('listitem')
     expect(rows.length).toBeGreaterThan(1)
-    // ปรับเซ็ตแรกเพิ่ม 1 ครั้ง แล้วบันทึกทุกเซ็ต
+    // แผนยังไม่ได้ตั้งน้ำหนัก + ยังไม่มีประวัติ → ต้องเลือกน้ำหนักก่อน (ไม่เดาเป็น "ไม่ใช้ดัมเบล")
+    // ช่องติ๊กต้องไม่ใช้คลาส .box (ชนกับกล่องตัวเลขฝั่งเงิน ทำให้ช่องใหญ่ ติ๊กเยื้อง — เจ้านายเจอ 29 พ.ย.)
+    expect(sheet.querySelector('.box')).toBeNull()
+    expect(sheet.querySelectorAll('.fit-quick-check')).toHaveLength(rows.length)
+    const save = within(sheet).getByRole('button', { name: 'เลือกน้ำหนักก่อน' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect((within(rows[0]).getByRole('combobox', { name: 'น้ำหนักเซ็ต 1' }) as HTMLSelectElement).value).toBe('')
+    // เลือกเซ็ตแรก 12 กก. → เซ็ตที่เหลือตาม · ปรับเซ็ตแรกเพิ่ม 1 ครั้ง แล้วบันทึกทุกเซ็ต
+    fireEvent.change(within(rows[0]).getByRole('combobox', { name: 'น้ำหนักเซ็ต 1' }), { target: { value: '12000' } })
+    expect((within(rows[rows.length - 1]).getByRole('combobox') as HTMLSelectElement).value).toBe('12000')
     fireEvent.click(within(rows[0]).getByRole('button', { name: 'เพิ่มจำนวนครั้ง' }))
     fireEvent.click(within(sheet).getByRole('button', { name: `บันทึก ${rows.length} เซ็ต` }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })).toBeNull())
@@ -164,7 +173,7 @@ describe('log exercises played during the day without starting (boss 29 Nov)', (
     expect(s).toMatchObject({ startedAt: null, endedAt: null, templateId: expect.any(String) })
     const sets = await repo.listSets([s.id])
     expect(sets).toHaveLength(rows.length)
-    expect(sets.every((x) => x.restUntil === null)).toBe(true)
+    expect(sets.every((x) => x.restUntil === null && x.weightG === 12000)).toBe(true)
     expect(within(card(bench)).getByText(/เล่นครบแล้ว/)).toBeTruthy()
     expect(screen.getByText(/บันทึกเองแล้ว \d+\/\d+ เซ็ต · กดเริ่มฝึกเพื่อเล่นท่าที่เหลือ/)).toBeTruthy()
     expect(center().getAttribute('aria-label')).toBe('เริ่มฝึก (หน้าฝึก)') // ยังไม่ครบ → ยังเป็นเริ่มฝึก
@@ -185,6 +194,7 @@ describe('log exercises played during the day without starting (boss 29 Nov)', (
     for (const name of names) {
       fireEvent.click(within(card(name)).getByRole('button', { name: /บันทึกว่าเล่นแล้ว|แก้ที่บันทึกไว้/ }))
       const sheet = await screen.findByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })
+      fireEvent.change(within(sheet).getByRole('combobox', { name: 'น้ำหนักเซ็ต 1' }), { target: { value: 'bw' } })
       fireEvent.click(within(sheet).getByRole('button', { name: /^บันทึก \d+ เซ็ต$/ }))
       await waitFor(() => expect(screen.queryByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })).toBeNull())
     }

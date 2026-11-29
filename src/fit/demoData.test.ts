@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryKV, memorySlipStore } from '../data/localRepo'
-import { seedFitDemo } from './demoData'
+import { removeV1Demo, seedFitDemo } from './demoData'
 import { LocalFitRepo } from './localFitRepo'
 import { countsAsTrained, dayStatus, planStart } from './logic'
 import { badgeCount } from './push'
@@ -42,5 +42,24 @@ describe('fit demo data (preview only)', () => {
     const before = await repo.listSessions('2026-01-01', '2026-12-31')
     expect(await seedFitDemo(repo, '2026-11-29')).toBe(0)
     expect(await repo.listSessions('2026-01-01', '2026-12-31')).toEqual(before)
+  })
+
+  it('uses real dumbbell weights, and replaces only the old v1 sample days (all bodyweight) on upgrade', async () => {
+    const repo = new LocalFitRepo(memoryKV(), memorySlipStore())
+    await seedFitDemo(repo, '2026-11-29')
+    const sessions = await repo.listSessions('2026-11-01', '2026-11-29')
+    expect((await repo.listSets(sessions.map((s) => s.id))).every((x) => typeof x.weightG === 'number')).toBe(true)
+    // จำลองข้อมูล v1: วันที่ทุกเซ็ตไม่ใช้ดัมเบล + เวลาตายตัว · และวันที่เจ้านายกดเองในเวลาอื่น
+    const push = (await repo.listTemplates()).find((x) => x.name === 'Push')!
+    const plan = { name: 'Push', exercises: [] }
+    for (const s of sessions) await repo.deleteSession(s.id)
+    const v1 = await repo.startSession({ date: '2026-11-26', templateId: push.id, plan, startedAt: '2026-11-26T11:00:00Z' })
+    await repo.logSet({ sessionId: v1.id, exerciseId: 'e', setNo: 1, reps: 10, weightG: null, loggedAt: '2026-11-26T11:01:00Z', restUntil: null })
+    const v1q = await repo.startSession({ date: '2026-11-28', templateId: push.id, plan, startedAt: null })
+    await repo.logSet({ sessionId: v1q.id, exerciseId: 'e', setNo: 1, reps: 10, weightG: null, loggedAt: '2026-11-28T03:00:00.000Z', restUntil: null })
+    const boss = await repo.startSession({ date: '2026-11-27', templateId: push.id, plan, startedAt: '2026-11-27T12:34:00Z' })
+    await repo.logSet({ sessionId: boss.id, exerciseId: 'e', setNo: 1, reps: 10, weightG: null, loggedAt: '2026-11-27T12:35:00Z', restUntil: null })
+    expect(await removeV1Demo(repo, '2026-11-29')).toBe(2)
+    expect((await repo.listSessions('2026-11-01', '2026-11-29')).map((s) => s.id)).toEqual([boss.id])
   })
 })
