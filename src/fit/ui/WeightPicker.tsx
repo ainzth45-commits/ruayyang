@@ -9,6 +9,31 @@ type Choice = Grams | null
 const PANEL_GAP = 6
 const ROW_H = 44
 const MARGIN = 12
+/** แตะข้างนอกแล้ว click ที่ตามมาต้องมาภายในเวลานี้ (เกินนี้ = ไม่ใช่การแตะครั้งเดียวกัน) */
+const SWALLOW_MS = 800
+
+/**
+ * แตะข้างนอกเพื่อปิดแผง = ปิดแค่แผง เหมือนเมนูของระบบ — กิน click ที่ตามมาครั้งเดียว
+ * ไม่งั้น click ไปถึงพื้นที่มืดของแผ่น (scrim) แล้วแผ่นปิดทั้งแผ่น ที่กรอกไว้หาย (ไอริสเจอ บรีฟ #109)
+ */
+function swallowNextClick(): void {
+  const eat = (e: MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    done()
+  }
+  const done = () => {
+    window.removeEventListener('click', eat, true)
+    window.removeEventListener('pointerdown', done, true)
+    window.removeEventListener('pointercancel', done, true)
+    window.clearTimeout(timer)
+  }
+  const timer = window.setTimeout(done, SWALLOW_MS)
+  window.addEventListener('click', eat, true)
+  // กินเฉพาะ click ของการแตะครั้งนี้: ลากเลื่อนแทนแตะ (pointercancel) หรือเริ่มแตะใหม่ = เลิกดัก ไม่กินแตะถัดไป
+  window.addEventListener('pointercancel', done, true)
+  window.addEventListener('pointerdown', done, true)
+}
 
 /**
  * ตัวเลือกน้ำหนักแทน <select> (เมนูของ <select> เป็นของระบบ แต่งไม่ได้ — เจ้านายขอให้เข้ากับแอป 29 พ.ย.)
@@ -49,10 +74,11 @@ export function WeightPicker({ value, options, label, disabled, onPick }: {
 
   useEffect(() => {
     if (!open) return
-    panel.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
     const outside = (e: PointerEvent) => {
       const t = e.target as Node
-      if (!panel.current?.contains(t) && !btn.current?.contains(t)) setOpen(false)
+      if (panel.current?.contains(t) || btn.current?.contains(t)) return
+      swallowNextClick()
+      setOpen(false)
     }
     // เลื่อน/ย่อขยายจอ ตำแหน่งแผงจะเพี้ยน → ปิดไปเลย (แตะใหม่ได้)
     const close = (e: Event) => { if (!panel.current?.contains(e.target as Node)) setOpen(false) }
@@ -65,6 +91,12 @@ export function WeightPicker({ value, options, label, disabled, onPick }: {
       document.removeEventListener('scroll', close, true)
     }
   }, [open])
+
+  // แถวที่ไฮไลต์ (ลูกศร/ค่าที่เลือก) ต้องอยู่ในมุมมองเสมอ แม้แผงถูกจำกัดความสูงบนจอเตี้ย
+  useEffect(() => {
+    if (!open || !pos) return
+    document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, pos, active, id])
 
   const show = () => {
     const i = value === undefined ? 0 : choices.indexOf(value)
@@ -93,6 +125,7 @@ export function WeightPicker({ value, options, label, disabled, onPick }: {
     <>
       <button ref={btn} type="button" className={`fit-wpick${value === undefined ? ' unset' : ''}${open ? ' open' : ''}`} disabled={disabled}
         aria-label={`${label}: ${text}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined}
+        aria-activedescendant={open ? `${id}-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
         <span className="num">{text}</span>
         <ChevronDown size={16} aria-hidden />
@@ -103,7 +136,7 @@ export function WeightPicker({ value, options, label, disabled, onPick }: {
           {choices.map((c, i) => {
             const selected = c === value
             return (
-              <div key={c ?? 'bw'} role="option" aria-selected={selected} aria-label={c === null ? 'ไม่ใช้ดัมเบล' : `${formatKg(c)} กก.`} className={`fit-wopt${c === null ? ' bw' : ''}${i === active ? ' active' : ''}`}
+              <div key={c ?? 'bw'} id={`${id}-${i}`} role="option" aria-selected={selected} aria-label={c === null ? 'ไม่ใช้ดัมเบล' : `${formatKg(c)} กก.`} className={`fit-wopt${c === null ? ' bw' : ''}${i === active ? ' active' : ''}`}
                 onPointerEnter={() => setActive(i)} onClick={() => pick(c)}>
                 <span className="num">{c === null ? 'ไม่ใช้ดัมเบล' : <>{formatKg(c)}<small> กก.</small></>}</span>
                 {selected && <Check size={16} strokeWidth={2.6} aria-hidden />}
