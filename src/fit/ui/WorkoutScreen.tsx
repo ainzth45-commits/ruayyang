@@ -39,12 +39,13 @@ export function WorkoutScreen({ onClose }: { onClose: () => void }) {
 
   const session = data?.session ?? null
   const sets = data?.sets ?? []
-  const target = session && !session.endedAt ? targetSet(session.plan, sets, focus) : null
+  const target = session && session.startedAt !== null && !session.endedAt ? targetSet(session.plan, sets, focus) : null
   const rest = session ? activeRest(session, sets, now) : null
   const p = session ? progress(session.plan, sets) : { done: 0, planned: 0 }
   const liveOf = (id: string) => data?.exercises.find((e) => e.id === id) ?? null
   const prevOf = (id: string) => (data ? previousFor(id, data.pastSessions, data.pastSets, data.today) : [])
-  const phase = !session ? 'none' : session.endedAt ? 'done' : rest ? 'rest' : 'set'
+  // บันทึกเองไว้บางท่าแต่ยังไม่กดเริ่ม = ยังไม่ได้เริ่มฝึก (ปุ่มกลางจะเริ่มให้ก่อนเปิดหน้านี้)
+  const phase = !session || (session.startedAt === null && !session.endedAt) ? 'none' : session.endedAt ? 'done' : rest ? 'rest' : 'set'
 
   return createPortal(
     <div className={`fit-work ${phase}`} role="dialog" aria-modal="true" aria-label="หน้าฝึก">
@@ -54,7 +55,7 @@ export function WorkoutScreen({ onClose }: { onClose: () => void }) {
           <b>{session?.plan.name ?? 'หน้าฝึก'}</b>
           <span>เซ็ต {p.done}/{p.planned}</span>
         </div>
-        <div className="fit-work-clock" aria-label="เวลาที่ฝึก"><small>{session?.endedAt ? 'รวม' : 'เวลา'}</small><b className="num">{session ? formatDuration(elapsedMs(session, now)) : '0:00'}</b></div>
+        <div className="fit-work-clock" aria-label="เวลาที่ฝึก"><small>{session?.endedAt ? 'รวม' : 'เวลา'}</small><b className="num">{session?.startedAt === null ? 'บันทึกเอง' : session ? formatDuration(elapsedMs(session, now)) : '0:00'}</b></div>
       </header>
       <div className="fit-work-progress" aria-hidden><i style={{ transform: `scaleX(${p.planned ? p.done / p.planned : 0})` }} /></div>
 
@@ -211,7 +212,7 @@ function DoneStep() {
       <span className="fit-done-badge"><Check size={40} strokeWidth={2.2} /></span>
       <h2>{p.done >= p.planned ? 'ครบตามแผน เก่งมาก!' : 'จบการฝึกวันนี้แล้ว'}</h2>
       <div className="fit-done-stats">
-        <div><small>ใช้เวลา</small><b className="num">{formatDuration(elapsedMs(session, now))}</b></div>
+        <div><small>ใช้เวลา</small><b className="num">{session.startedAt === null ? 'บันทึกเอง' : formatDuration(elapsedMs(session, now))}</b></div>
         <div><small>เซ็ต</small><b className="num">{p.done}/{p.planned}</b></div>
       </div>
       <div className="fit-done-list">

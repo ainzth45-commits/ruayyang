@@ -33,6 +33,7 @@ beforeAll(async () => {
     insert into auth.users values ('${A}'),('${B}');
   `)
   await db.exec(mig('20261120090000_fit_mode.sql'))
+  await db.exec(mig('20261129090000_fit_quick_log.sql'))
 })
 afterAll(async () => { await db?.close() })
 
@@ -106,5 +107,18 @@ describe('fit mode schema', () => {
     await expect(as(A, `insert into storage.objects(bucket_id,name) values('fit-images','${B}/exercises/b.jpg')`)).rejects.toThrow(/row-level security/)
     expect((await as(B, `select name from storage.objects where bucket_id='fit-images'`)).rows).toEqual([])
     expect((await as(A, `select name from storage.objects where bucket_id='fit-images'`)).rows).toEqual([{ name: `${A}/exercises/a.jpg` }])
+  })
+
+  it('stores a hand-logged day without a start time, still owner-only, and keeps end ≥ start once started', async () => {
+    const s = String((await as(A, `insert into fit_sessions(date,plan,started_at) values('2026-11-29',$1::jsonb,null) returning id`, [plan])).rows[0].id)
+    await as(A, `update fit_sessions set ended_at='2026-11-29T02:05:00Z' where id=$1`, [s]) // บันทึกเองครบ
+    expect((await as(A, 'select started_at, ended_at from fit_sessions where id=$1', [s])).rows[0]).toMatchObject({ started_at: null })
+    expect((await as(B, 'select id from fit_sessions where id=$1', [s])).rows).toEqual([])
+    expect((await as(B, `update fit_sessions set started_at=now() where id=$1`, [s])).affectedRows).toBe(0)
+    await expect(as(A, `update fit_sessions set started_at='2026-11-29T11:00:00Z' where id=$1`, [s])).rejects.toThrow(/check/)
+    await as(A, `update fit_sessions set ended_at=null, started_at='2026-11-29T11:00:00Z' where id=$1`, [s])
+    // วันที่นับว่าฝึกแล้ว (Edge Function ใช้เงื่อนไขเดียวกัน)
+    const trained = await as(A, `select date::text from fit_sessions where date between '2026-11-29' and '2026-11-29' and (started_at is not null or ended_at is not null)`)
+    expect(trained.rows).toEqual([{ date: '2026-11-29' }])
   })
 })

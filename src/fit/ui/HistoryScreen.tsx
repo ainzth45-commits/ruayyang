@@ -93,7 +93,7 @@ export function HistoryScreen() {
         return (
           <Sheet title={dateLabel(open)} onClose={() => setOpen(null)}>
             <p className="fit-day-head">{LABEL[st.kind]}{planned ? ` · แผน: ${planned}` : ' · แผน: วันพัก'}{s && s.plan.name !== planned ? ` · เล่น: ${s.plan.name}` : ''}</p>
-            {s && p && <p className="muted" style={{ marginTop: 0 }}>ใช้เวลา <b className="num">{formatDuration(elapsedMs(s, Date.now()))}</b> · เซ็ต {p.done}/{p.planned}</p>}
+            {s && p && <p className="muted" style={{ marginTop: 0 }}>{s.startedAt === null ? 'บันทึกเอง (ไม่ได้จับเวลา)' : <>ใช้เวลา <b className="num">{formatDuration(elapsedMs(s, Date.now()))}</b></>} · เซ็ต {p.done}/{p.planned}</p>}
             {s?.plan.exercises.map((e) => {
               const list = setsOf(mySets, e.id)
               return (

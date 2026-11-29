@@ -34,6 +34,11 @@ export interface FitRepo {
   startSession(s: Omit<FitSession, 'id' | 'endedAt'>): Promise<FitSession>
   /** บันทึกเวลาจบ (ไม่ทับถ้าจบไปแล้ว) */
   finishSession(id: string, endedAt: string): Promise<void>
+  /**
+   * แก้เวลาเริ่ม/จบโดยตรง — ใช้กับการบันทึกเอง: กดเริ่มฝึกต่อจากท่าที่บันทึกไว้ (startedAt) ·
+   * ยกเลิกกลับเป็นบันทึกเอง (startedAt = null) · บันทึกเองครบ/ไม่ครบ (endedAt)
+   */
+  updateSession(id: string, patch: Partial<Pick<FitSession, 'startedAt' | 'endedAt'>>): Promise<void>
   deleteSession(id: string): Promise<void>
 
   listSets(sessionIds: string[]): Promise<FitSet[]>
@@ -89,6 +94,13 @@ export function validateExercise(e: NewFitExercise): void {
 export function validateSettings(s: FitSettings): void {
   if (!int(s.transitionRestSec, 0, 900)) throw new Error('เวลาพักเปลี่ยนท่าต้องอยู่ระหว่าง 0–15 นาที')
   if (!Array.isArray(s.weightsG) || s.weightsG.length < 1 || s.weightsG.length > 20 || !s.weightsG.every((g) => int(g, 1, MAX_WEIGHT_G))) throw new Error('รายการน้ำหนักดัมเบลไม่ถูกต้อง')
+}
+
+/** เวลาเริ่ม/จบของการฝึก: ต้องเป็นเวลาจริง และจบไม่ก่อนเริ่ม */
+export function validateSessionTimes(startedAt: string | null, endedAt: string | null): void {
+  if (startedAt !== null && Number.isNaN(Date.parse(startedAt))) throw new Error('เวลาเริ่มฝึกไม่ถูกต้อง')
+  if (endedAt !== null && Number.isNaN(Date.parse(endedAt))) throw new Error('เวลาจบการฝึกไม่ถูกต้อง')
+  if (startedAt !== null && endedAt !== null && Date.parse(endedAt) < Date.parse(startedAt)) throw new Error('เวลาจบการฝึกไม่ถูกต้อง')
 }
 
 export function validateSet(s: Pick<NewFitSet, 'setNo' | 'reps' | 'weightG' | 'loggedAt' | 'restUntil'>): void {

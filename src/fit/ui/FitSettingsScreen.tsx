@@ -58,14 +58,14 @@ export function FitSettingsScreen() {
 }
 
 const STATUS_TEXT: Record<PushStatus, string> = {
-  on: 'เปิดอยู่ · วันที่มีฝึกจะแจ้งเตือน 17:00 และขึ้นตัวเลขบนไอคอนแอป',
+  on: 'เปิดอยู่ · วันที่มีฝึกจะแจ้งเตือน 07:00 และขึ้นตัวเลขบนไอคอนแอป',
   off: 'ยังไม่เปิด',
   denied: 'เครื่องนี้ปิดการแจ้งเตือนของแอปไว้ · บน iPhone เปิดได้ที่ ตั้งค่า → การแจ้งเตือน → รวยยัง?',
   'needs-install': 'ใช้ได้เมื่อเปิดแอปจากไอคอนบนหน้าจอโฮม (Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม)',
   unsupported: 'เครื่องหรือเบราว์เซอร์นี้ยังไม่รองรับแจ้งเตือน (iPhone ต้องเป็น iOS 16.4 ขึ้นไป)',
 }
 
-/** แจ้งเตือนวันฝึก 17:00 + ตัวเลขบนไอคอน (นับวันฝึกที่ค้าง หายเมื่อกดเริ่มฝึก) */
+/** แจ้งเตือนวันฝึก 07:00 + ตัวเลขบนไอคอน (นับวันฝึกที่ค้าง หายเมื่อกดเริ่มฝึกหรือบันทึกเองครบ) */
 function NotifySection() {
   const { repo } = useFit()
   const { toast } = useApp()
@@ -84,9 +84,9 @@ function NotifySection() {
     <>
       <div className="section-head" style={{ marginTop: 22 }}><h2>แจ้งเตือนวันฝึก</h2></div>
       <div className="panel fit-notify">
-        <p><b>17:00 ของวันที่มีฝึก</b> ถ้ายังไม่ได้กดเริ่มฝึก จะมีแจ้งเตือนเข้า iPhone และตัวเลขบนไอคอนแอปนับวันที่ค้างไว้ หายเมื่อกดเริ่มฝึก</p>
+        <p><b>07:00 ของวันที่มีฝึก</b> จะมีแจ้งเตือนเข้า iPhone และตัวเลขบนไอคอนแอปนับวันที่ค้างไว้ หายเมื่อกดเริ่มฝึก หรือบันทึกเองครบทุกท่า</p>
         <p className="muted fit-small" role="status">{status ? STATUS_TEXT[status] : 'กำลังเช็ก…'}</p>
-        {status === 'off' && <button type="button" className="btn primary fit-holo" disabled={busy} onClick={() => void run(() => enablePush(repo), 'เปิดแจ้งเตือนแล้ว')}>เปิดแจ้งเตือน 17:00</button>}
+        {status === 'off' && <button type="button" className="btn primary fit-holo" disabled={busy} onClick={() => void run(() => enablePush(repo), 'เปิดแจ้งเตือนแล้ว')}>เปิดแจ้งเตือน 07:00</button>}
         {status === 'on' && (
           <>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(async () => {

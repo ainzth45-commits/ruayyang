@@ -7,6 +7,7 @@ import { ensureDefaultCategories } from '../domain/plan'
 import type { MonthKey } from '../domain/types'
 import { AddSheet } from './components/AddSheet'
 import { Brandbar, type AppMode } from './components/Brandbar'
+import { useModeSwipe } from './modeSwipe'
 import { Login } from './Login'
 import { Daily } from './screens/Daily'
 import { Home } from './screens/Home'
@@ -104,20 +105,25 @@ export function Shell({ backend }: { backend: Backend }) {
     setTab(t)
   }
 
+  // ทิศที่หน้าใหม่เลื่อนเข้ามา: ฟิตยัง? อยู่ขวา (เข้าจากขวา) · รวยยัง? อยู่ซ้าย (เข้าจากซ้าย)
+  const [enter, setEnter] = useState<'r' | 'l' | null>(null)
   const setMode = (m: AppMode) => {
     if (m === mode) return
     try { localStorage.setItem(MODE_KEY, m) } catch { /* private mode เขียนไม่ได้ก็ไม่เป็นไร */ }
     history.replaceState(null, '', m === 'fit' ? '#fit-today' : `#${tab}`)
     play('pop')
+    setEnter(m === 'fit' ? 'r' : 'l')
     setModeState(m)
   }
+  // ปัดทั้งจอสลับโหมด — เฉพาะตอนเปิดโหมดฟิตได้ (เหมือนสวิตช์ด้านบน)
+  useModeSwipe(mode, ready && fitReady === true, (m) => setMode(m))
 
   if (!ready || (mode === 'fit' && fitReady === null)) return <div className="loading"><div className="spinner" /></div>
   const onMode = fitReady ? setMode : undefined
 
   if (mode === 'fit' && fitReady) {
     return (
-      <div className="app">
+      <div className="app" data-enter={enter ?? undefined}>
         <Brandbar mode={mode} onMode={onMode} />
         <Suspense fallback={<div className="loading"><div className="spinner" /></div>}>
           <FitShell repo={backend.fit} />
@@ -127,7 +133,7 @@ export function Shell({ backend }: { backend: Backend }) {
   }
 
   return (
-    <div className="app">
+    <div className="app" data-enter={enter ?? undefined}>
       <Brandbar mode="money" onMode={onMode} />
       <main className="scroller" ref={scroller}>
         {tab === 'home' && <Home onOpenPlan={(m) => { setPlanMonth(m ?? monthOf(bangkokToday())); go('plan') }} />}

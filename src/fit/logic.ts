@@ -154,18 +154,44 @@ export function activeRest(session: FitSession, sets: FitSet[], nowMs: number): 
  */
 export function resolveEnd(session: FitSession, sets: FitSet[], nowMs: number): string | null {
   if (session.endedAt) return session.endedAt
+  // บันทึกเองอย่างเดียว (ยังไม่กดเริ่มฝึก) ไม่มีการจับเวลา → ไม่ปิดเอง
+  if (session.startedAt === null) return null
+  const startedAt = session.startedAt
   const last = lastLogged(sets)
-  if (!last) return nowMs - ms(session.startedAt) > AUTO_CLOSE_MS ? session.startedAt : null
-  const restEnd = last.restUntil && ms(last.restUntil) > ms(last.loggedAt) ? last.restUntil : last.loggedAt
+  if (!last) return nowMs - ms(startedAt) > AUTO_CLOSE_MS ? startedAt : null
+  const lastEnd = last.restUntil && ms(last.restUntil) > ms(last.loggedAt) ? last.restUntil : last.loggedAt
+  // ท่าที่บันทึกเองไว้ก่อนกดเริ่มฝึก ไม่นับ — เริ่มนับจากตอนกดเริ่ม
+  const restEnd = ms(lastEnd) >= ms(startedAt) ? lastEnd : startedAt
   if (!nextSet(session.plan, sets) && nowMs >= ms(restEnd)) return restEnd
   if (nowMs - ms(restEnd) > AUTO_CLOSE_MS) return restEnd
   return null
 }
 
-/** เวลาที่ใช้ฝึก นับจากกดเริ่มฝึก */
+/** เวลาที่ใช้ฝึก นับจากกดเริ่มฝึก (บันทึกเองอย่างเดียว = 0) */
 export function elapsedMs(session: FitSession, nowMs: number): number {
+  if (session.startedAt === null) return 0
   const end = session.endedAt ? ms(session.endedAt) : nowMs
   return Math.max(0, end - ms(session.startedAt))
+}
+
+/** กำลังฝึกอยู่ (กดเริ่มแล้ว ยังไม่จบ) — นาฬิกาเดิน กันจอดับ */
+export function isLive(session: Pick<FitSession, 'startedAt' | 'endedAt'> | null | undefined): boolean {
+  return !!session && session.startedAt !== null && session.endedAt === null
+}
+
+/**
+ * วันนี้นับว่า "ฝึกแล้ว" สำหรับจุดแดง/แจ้งเตือน: กดเริ่มฝึก หรือบันทึกเองครบทุกท่า (ตั้ง endedAt ไว้)
+ * บันทึกเองไม่ครบ = ยังไม่นับ (จุดแดงค้าง)
+ */
+export function countsAsTrained(session: Pick<FitSession, 'startedAt' | 'endedAt'>): boolean {
+  return session.startedAt !== null || session.endedAt !== null
+}
+
+/** เซ็ตที่บันทึกหลังกดเริ่มฝึก (ไม่รวมท่าที่บันทึกเองไว้ก่อน) */
+export function setsSinceStart(session: Pick<FitSession, 'startedAt'>, sets: FitSet[]): FitSet[] {
+  if (session.startedAt === null) return []
+  const from = ms(session.startedAt)
+  return sets.filter((s) => ms(s.loggedAt) >= from)
 }
 
 /** เซ็ตของท่านี้จากการฝึกครั้งก่อนหน้าวันที่กำหนด (ครั้งล่าสุดที่มีท่านี้) */
