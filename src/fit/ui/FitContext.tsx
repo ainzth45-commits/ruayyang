@@ -3,7 +3,7 @@ import { addDays, bangkokToday } from '../../domain/month'
 import type { DateKey } from '../../domain/types'
 import { useApp } from '../../ui/store'
 import { play } from '../../ui/sound'
-import { activeRest, DEFAULT_SETTINGS, emptySchedule, resolveEnd, restAfter, snapshotPlan, sortExercises, sortTemplates } from '../logic'
+import { activeRest, DEFAULT_SETTINGS, emptySchedule, isLive, progress, resolveEnd, restAfter, setsSinceStart, snapshotPlan, sortExercises, sortTemplates } from '../logic'
 import { getTodayPick, isTickOn, setTodayPick } from '../prefs'
 import { badgeCount, syncBadge } from '../push'
 import type { FitRepo } from '../repo'
@@ -41,11 +41,19 @@ interface Ctx {
   start: (templateId: string) => Promise<boolean>
   cancel: () => Promise<void>
   logSet: (exerciseId: string, setNo: number, reps: number, weightG: Grams | null) => Promise<void>
+  /**
+   * บันทึกท่าที่เล่นเองระหว่างวัน (ไม่กดเริ่มฝึก ไม่จับเวลา ไม่มีพัก) — rows = ทุกเซ็ตของท่านี้ที่เล่นแล้ว
+   * เซ็ตที่ไม่อยู่ใน rows ถูกลบ · ครบทุกท่า = นับว่าฝึกแล้ว (จุดแดงหาย)
+   * templateId = ชุดของวันนี้ ใช้ตอนยังไม่มีการฝึกวันนี้
+   */
+  quickLog: (templateId: string, exerciseId: string, rows: QuickRow[]) => Promise<boolean>
   deleteSet: (id: string) => Promise<void>
   shiftRest: (deltaSec: number) => Promise<void>
   skipRest: () => Promise<void>
   finish: () => Promise<void>
 }
+
+export interface QuickRow { setNo: number; reps: number; weightG: Grams | null }
 
 const C = createContext<Ctx | null>(null)
 
@@ -96,7 +104,7 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
       pastSessions: sessions.filter((s) => s.date < today),
       pastSets: all.filter((s) => s.sessionId !== session?.id),
     })
-    // ตัวเลขบนไอคอน: กดเริ่มฝึกแล้วโหลดใหม่ → session วันนี้มีแล้ว → เป็น 0 (หาย)
+    // ตัวเลขบนไอคอน: กดเริ่มฝึก/บันทึกเองครบแล้วโหลดใหม่ → วันนี้นับว่าฝึกแล้ว → เป็น 0 (หาย)
     void syncBadge(badgeCount(templates, schedule ?? emptySchedule(), sessions))
   }, [repo])
 
@@ -135,7 +143,7 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
   // นาฬิกา: เดินเฉพาะตอนกำลังฝึก · ตรวจพักหมด (เล่นเสียง) และจบการฝึกอัตโนมัติ
   const session = data?.session ?? null
   const sets = data?.sets
-  const ticking = !!session && !session.endedAt
+  const ticking = isLive(session)
   const restWas = useRef<number | null>(null)
   const lastSec = useRef<number | null>(null)
   const ending = useRef(false)
@@ -145,7 +153,7 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
     return () => window.clearInterval(id)
   }, [ticking])
   useEffect(() => {
-    if (!session || session.endedAt || !sets) return
+    if (!session || !isLive(session) || !sets) return
     const rest = activeRest(session, sets, now)
     const prevUntil = restWas.current
     restWas.current = rest?.untilMs ?? null
@@ -168,6 +176,14 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
   const start = async (templateId: string) => (await act(async () => {
     const d = dataRef.current
     if (!d) return false
+    // บันทึกเองไว้แล้ว (ยังไม่กดเริ่ม) → เริ่มจับเวลาตอนนี้ เล่นท่าที่เหลือตามแผนเดิมของวันนี้
+    if (d.session) {
+      if (d.session.startedAt !== null) return true
+      if (d.session.endedAt !== null) throw new Error('วันนี้บันทึกครบทุกท่าแล้ว')
+      await repo.updateSession(d.session.id, { startedAt: new Date().toISOString() })
+      play('save')
+      return true
+    }
     const template = d.templates.find((t) => t.id === templateId)
     if (!template) throw new Error('ไม่พบชุดท่านี้')
     const list = d.exercises.filter((e) => e.templateId === templateId)
@@ -179,14 +195,16 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
 
   const cancel = () => act(async () => {
     const d = dataRef.current
-    if (!d?.session) return
-    if (d.sets.length) throw new Error('บันทึกเซ็ตไปแล้ว ยกเลิกไม่ได้ ใช้ปุ่มจบวันนี้แทน')
-    await repo.deleteSession(d.session.id)
+    if (!d?.session || d.session.startedAt === null) return
+    if (setsSinceStart(d.session, d.sets).length) throw new Error('บันทึกเซ็ตไปแล้ว ยกเลิกไม่ได้ ใช้ปุ่มจบวันนี้แทน')
+    // มีท่าที่บันทึกเองไว้ก่อน → กลับเป็นบันทึกเอง (เก็บท่าเดิม) · ไม่มี = ลบทิ้ง
+    if (d.sets.length) await repo.updateSession(d.session.id, { startedAt: null })
+    else await repo.deleteSession(d.session.id)
   })
 
   const logSet = (exerciseId: string, setNo: number, reps: number, weightG: Grams | null) => act(async () => {
     const d = dataRef.current
-    if (!d?.session) throw new Error('กดเริ่มฝึกก่อนนะ')
+    if (!d?.session || d.session.startedAt === null) throw new Error('กดเริ่มฝึกก่อนนะ')
     const old = d.sets.find((s) => s.exerciseId === exerciseId && s.setNo === setNo)
     if (old) {
       await repo.updateSet(old.id, { reps, weightG })
@@ -200,6 +218,44 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
     await repo.logSet({ ...draft, restUntil: new Date(at + rest.sec * 1000).toISOString() })
     play('coin')
   })
+
+  const quickLog = async (templateId: string, exerciseId: string, rows: QuickRow[]) => (await act(async () => {
+    const d = dataRef.current
+    if (!d) return false
+    let session = d.session
+    if (session && session.startedAt !== null) throw new Error(session.endedAt ? 'จบการฝึกวันนี้แล้ว แก้ได้ในหน้าฝึก' : 'กำลังฝึกอยู่ บันทึกในหน้าฝึกนะ')
+    const mine = session ? d.sets.filter((s) => s.exerciseId === exerciseId) : []
+    if (!session) {
+      if (!rows.length) return true
+      const template = d.templates.find((t) => t.id === templateId)
+      if (!template) throw new Error('ไม่พบชุดท่านี้')
+      const list = d.exercises.filter((e) => e.templateId === templateId)
+      session = await repo.startSession({ date: bangkokToday(), templateId, plan: snapshotPlan(template, list), startedAt: null })
+    }
+    const ex = session.plan.exercises.find((e) => e.id === exerciseId)
+    if (!ex) throw new Error('ไม่พบท่านี้ในโปรแกรมวันนี้')
+    if (rows.some((r) => r.setNo < 1 || r.setNo > ex.sets) || new Set(rows.map((r) => r.setNo)).size !== rows.length) throw new Error('ลำดับเซ็ตไม่ถูกต้อง')
+    const at = new Date().toISOString()
+    for (const r of rows) {
+      const old = mine.find((s) => s.setNo === r.setNo)
+      if (!old) await repo.logSet({ sessionId: session.id, exerciseId, setNo: r.setNo, reps: r.reps, weightG: r.weightG, loggedAt: at, restUntil: null })
+      else if (old.reps !== r.reps || old.weightG !== r.weightG) await repo.updateSet(old.id, { reps: r.reps, weightG: r.weightG })
+    }
+    for (const old of mine) if (!rows.some((r) => r.setNo === old.setNo)) await repo.deleteSet(old.id)
+    // นับจากฐานข้อมูลจริงหลังบันทึก: ไม่เหลือเซ็ต = ไม่มีการฝึกวันนี้ · ครบทุกท่า = จบ (จุดแดงหาย) · กลับไม่ครบ = ล้างเวลาจบ
+    const all = await repo.listSets([session.id])
+    if (!all.length) {
+      await repo.deleteSession(session.id)
+      play('delete')
+      return true
+    }
+    const p = progress(session.plan, all)
+    const complete = p.done >= p.planned
+    if (complete && !session.endedAt) await repo.updateSession(session.id, { endedAt: at })
+    if (!complete && session.endedAt) await repo.updateSession(session.id, { endedAt: null })
+    play(complete && !session.endedAt ? 'kaching' : 'coin')
+    return true
+  })) === true
 
   const deleteSet = (id: string) => act(async () => { await repo.deleteSet(id); play('delete') })
 
@@ -222,7 +278,7 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
 
   const finish = () => act(async () => {
     const d = dataRef.current
-    if (!d?.session || d.session.endedAt) return
+    if (!d?.session || !isLive(d.session) || d.session.startedAt === null) return
     const at = Date.now()
     // กำลังพักหลังเซ็ตสุดท้ายแล้วกดจบ = ข้ามพักครั้งสุดท้าย
     const rest = activeRest(d.session, d.sets, at)
@@ -241,7 +297,7 @@ export function FitProvider({ repo, children }: { repo: FitRepo; children: React
   }
 
   return (
-    <C.Provider value={{ repo, data, now, busy, restDoneAt, todayPick, pickToday, reload, act, start, cancel, logSet, deleteSet, shiftRest, skipRest, finish }}>
+    <C.Provider value={{ repo, data, now, busy, restDoneAt, todayPick, pickToday, reload, act, start, cancel, logSet, quickLog, deleteSet, shiftRest, skipRest, finish }}>
       {children}
     </C.Provider>
   )

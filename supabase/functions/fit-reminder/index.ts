@@ -1,4 +1,4 @@
-// Edge Function: แจ้งเตือนวันฝึก 17:00 (เวลาไทย) + ตัวเลขบนไอคอน
+// Edge Function: แจ้งเตือนวันฝึก 07:00 (เวลาไทย) + ตัวเลขบนไอคอน
 // โหมด cron  : pg_cron เรียกพร้อม x-cron-secret → ส่งให้ทุกผู้ใช้ที่ลงทะเบียนเครื่องไว้ (เฉพาะวันที่ควรเตือน · กันส่งซ้ำด้วย fit_reminder_log)
 // โหมด test  : แอปเรียกพร้อม JWT ผู้ใช้ → ส่งแจ้งเตือนทดลองให้เครื่องของผู้ใช้นั้นทันที
 // deploy แบบ --no-verify-jwt เพราะ cron ไม่มี JWT — ตรวจสิทธิ์เองทั้งสองโหมด
@@ -20,6 +20,8 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 const bangkokDate = (iso: string) => bangkokNow(new Date(iso)).today
+// วันที่นับว่าฝึกแล้ว = กดเริ่มฝึก หรือบันทึกเองครบทุกท่า (ended_at) — บันทึกเองไม่ครบยังไม่นับ (กติกาเดียวกับ countsAsTrained ในแอป)
+const TRAINED = 'started_at.not.is.null,ended_at.not.is.null'
 
 interface Outcome { user: number; sent: number; removed: number; skipped?: string; failed?: boolean }
 
@@ -28,9 +30,9 @@ async function forUser(db: SupabaseClient, app: webpush.ApplicationServer, userI
   const [tpl, sched, last, first, todaySession, subs] = await Promise.all([
     db.from('fit_templates').select('id,name,created_at').eq('user_id', userId),
     db.from('fit_schedule').select('weekday,template_id').eq('user_id', userId),
-    db.from('fit_sessions').select('date').eq('user_id', userId).order('date', { ascending: false }).limit(1),
+    db.from('fit_sessions').select('date').eq('user_id', userId).or(TRAINED).order('date', { ascending: false }).limit(1),
     db.from('fit_sessions').select('date').eq('user_id', userId).order('date', { ascending: true }).limit(1),
-    db.from('fit_sessions').select('id').eq('user_id', userId).eq('date', now.today).limit(1),
+    db.from('fit_sessions').select('id').eq('user_id', userId).eq('date', now.today).or(TRAINED).limit(1),
     db.from('push_subscriptions').select('id,endpoint,p256dh,auth').eq('user_id', userId),
   ])
   for (const r of [tpl, sched, last, first, todaySession, subs]) if (r.error) throw new Error(`query: ${r.error.code ?? r.error.message}`)

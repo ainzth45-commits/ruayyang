@@ -1,7 +1,7 @@
-// แจ้งเตือนวันฝึก 17:00 (Web Push) + ตัวเลขบนไอคอนแอป (Badging API) ฝั่งหน้าเว็บ
+// แจ้งเตือนวันฝึก 07:00 (Web Push) + ตัวเลขบนไอคอนแอป (Badging API) ฝั่งหน้าเว็บ
 // iPhone: ใช้ได้เฉพาะแอปที่ "เพิ่มลงหน้าจอโฮม" แล้ว (iOS 16.4+) · ทุกฟังก์ชันที่นี่ไม่ทำให้แอปพัง ถ้าเครื่องไม่รองรับ
 import { addDays, bangkokToday } from '../domain/month'
-import { planStart } from './logic'
+import { countsAsTrained, planStart } from './logic'
 import { VAPID_PUBLIC_KEY } from './pushConfig'
 import { bangkokNow, pendingCount, type ReminderState } from './reminder'
 import type { FitRepo } from './repo'
@@ -82,12 +82,13 @@ export async function syncBadge(count: number): Promise<void> {
   } catch { /* ยังไม่ได้อนุญาตแจ้งเตือน = ตั้งตัวเลขไม่ได้ ไม่เป็นไร */ }
 }
 
-/** ตัวเลขบนไอคอนจากข้อมูลที่แอปมี (กติกาเดียวกับแจ้งเตือน 17:00 ฝั่งหลังบ้าน) */
-export function badgeCount(templates: Pick<FitTemplate, 'createdAt'>[], schedule: FitSchedule, sessions: Pick<FitSession, 'date'>[], now = new Date()): number {
+/** ตัวเลขบนไอคอนจากข้อมูลที่แอปมี (กติกาเดียวกับแจ้งเตือน 07:00 ฝั่งหลังบ้าน) */
+export function badgeCount(templates: Pick<FitTemplate, 'createdAt'>[], schedule: FitSchedule, sessions: Pick<FitSession, 'date' | 'startedAt' | 'endedAt'>[], now = new Date()): number {
   const state: ReminderState = {
     ...bangkokNow(now),
     schedule,
-    sessionDates: sessions.map((s) => s.date),
+    // บันทึกเองไม่ครบทุกท่า ยังไม่นับว่าฝึก (จุดแดงค้าง)
+    sessionDates: sessions.filter(countsAsTrained).map((s) => s.date),
     planStart: planStart(templates, sessions),
   }
   return pendingCount(state)

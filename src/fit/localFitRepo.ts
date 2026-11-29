@@ -2,7 +2,7 @@
 import type { KV, SlipStore } from '../data/localRepo'
 import type { DateKey } from '../domain/types'
 import { DEFAULT_SETTINGS, emptySchedule } from './logic'
-import { validateExercise, validatePushKeys, validateSet, validateSettings, validateTemplate, type FitRepo, type PushKeys } from './repo'
+import { validateExercise, validatePushKeys, validateSessionTimes, validateSet, validateSettings, validateTemplate, type FitRepo, type PushKeys } from './repo'
 import type { FitExercise, FitSchedule, FitSession, FitSet, FitSettings, FitTemplate, NewFitExercise, NewFitSet, Weekday } from './types'
 
 interface State {
@@ -112,7 +112,7 @@ export class LocalFitRepo implements FitRepo {
 
   async startSession(s: Omit<FitSession, 'id' | 'endedAt'>) {
     if (this.s.sessions.some((x) => x.date === s.date)) throw new Error('วันนี้เริ่มฝึกไปแล้ว')
-    if (Number.isNaN(Date.parse(s.startedAt))) throw new Error('เวลาเริ่มฝึกไม่ถูกต้อง')
+    validateSessionTimes(s.startedAt, null)
     const row: FitSession = { ...this.clone(s), id: newId(), endedAt: null }
     this.s.sessions.push(row)
     this.save()
@@ -123,8 +123,18 @@ export class LocalFitRepo implements FitRepo {
     const x = this.s.sessions.find((v) => v.id === id)
     if (!x) throw new Error('ไม่พบการฝึกนี้')
     if (x.endedAt) return
-    if (Number.isNaN(Date.parse(endedAt)) || Date.parse(endedAt) < Date.parse(x.startedAt)) throw new Error('เวลาจบการฝึกไม่ถูกต้อง')
+    validateSessionTimes(x.startedAt, endedAt)
     x.endedAt = endedAt
+    this.save()
+  }
+
+  async updateSession(id: string, patch: Partial<Pick<FitSession, 'startedAt' | 'endedAt'>>) {
+    const x = this.s.sessions.find((v) => v.id === id)
+    if (!x) throw new Error('ไม่พบการฝึกนี้')
+    const next = { startedAt: patch.startedAt !== undefined ? patch.startedAt : x.startedAt, endedAt: patch.endedAt !== undefined ? patch.endedAt : x.endedAt }
+    validateSessionTimes(next.startedAt, next.endedAt)
+    x.startedAt = next.startedAt
+    x.endedAt = next.endedAt
     this.save()
   }
 

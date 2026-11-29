@@ -1,5 +1,6 @@
-// กติกาที่เจ้านายเคาะ (20 พ.ย. 2026): ตัวเลขบนไอคอน = วันฝึกตามแผนที่ยังไม่ได้กดเริ่มฝึก นับตั้งแต่ครั้งล่าสุดที่กดเริ่ม
-// วันฝึกจะเริ่มนับตอน 17:00 · กดเริ่มฝึก (รวมชดเชยวันพัก) = หายหมด · วันพักไม่มีแจ้งเตือน ตัวเลขค้างไว้
+// กติกาที่เจ้านายเคาะ (20 พ.ย. 2026): ตัวเลขบนไอคอน = วันฝึกตามแผนที่ยังไม่ได้ฝึก นับตั้งแต่ครั้งล่าสุดที่ฝึก
+// ฝึก = กดเริ่มฝึก หรือบันทึกเองครบทุกท่า (29 พ.ย.)
+// วันฝึกจะเริ่มนับตอน 07:00 (เดิม 17:00 · เจ้านายเปลี่ยน 29 พ.ย.) · กดเริ่มฝึก (รวมชดเชยวันพัก) = หายหมด · วันพักไม่มีแจ้งเตือน ตัวเลขค้างไว้
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { bangkokNow, BADGE_CAP, pendingCount, reminderMessage, shouldNotify, type ReminderState } from './reminder'
@@ -13,51 +14,52 @@ const at = (today: string, hhmm: string, sessionDates: string[] = [], planStart:
 }
 
 describe('pendingCount — the boss table', () => {
-  it('Monday 17:00 with nothing done shows 1', () => {
-    expect(pendingCount(at('2026-11-23', '17:00'))).toBe(1)
+  it('Monday 07:00 with nothing done shows 1', () => {
+    expect(pendingCount(at('2026-11-23', '07:00'))).toBe(1)
   })
   it('starting a workout clears it', () => {
-    expect(pendingCount(at('2026-11-23', '17:05', ['2026-11-23']))).toBe(0)
+    expect(pendingCount(at('2026-11-23', '07:05', ['2026-11-23']))).toBe(0)
   })
-  it('missed Monday → Tuesday 17:00 shows 2', () => {
-    expect(pendingCount(at('2026-11-24', '17:00', ['2026-11-21'], '2026-11-20'))).toBe(2)
+  it('missed Monday → Tuesday 07:00 shows 2', () => {
+    expect(pendingCount(at('2026-11-24', '07:00', ['2026-11-21'], '2026-11-20'))).toBe(2)
   })
   it('Wednesday is a rest day: no new count, stays at 2', () => {
     expect(pendingCount(at('2026-11-25', '20:00', ['2026-11-21'], '2026-11-20'))).toBe(2)
   })
-  it('Thursday 17:00 still not trained shows 3', () => {
-    expect(pendingCount(at('2026-11-26', '17:00', ['2026-11-21'], '2026-11-20'))).toBe(3)
+  it('Thursday 07:00 still not trained shows 3', () => {
+    expect(pendingCount(at('2026-11-26', '07:00', ['2026-11-21'], '2026-11-20'))).toBe(3)
   })
   it('a make-up workout on a rest day clears everything', () => {
     expect(pendingCount(at('2026-11-25', '20:00', ['2026-11-25']))).toBe(0)
-    expect(pendingCount(at('2026-11-26', '17:00', ['2026-11-25']))).toBe(1)
+    expect(pendingCount(at('2026-11-26', '07:00', ['2026-11-25']))).toBe(1)
   })
 })
 
 describe('pendingCount — edges', () => {
-  it('does not count today before 17:00', () => {
-    expect(pendingCount(at('2026-11-23', '16:59'))).toBe(0)
-    expect(pendingCount(at('2026-11-24', '09:00', ['2026-11-21'], '2026-11-20'))).toBe(1) // จันทร์ค้าง วันนี้ยังไม่ถึง 17:00
+  it('does not count today before 07:00 (afternoon counts now)', () => {
+    expect(pendingCount(at('2026-11-23', '12:00'))).toBe(1)
+    expect(pendingCount(at('2026-11-23', '06:59'))).toBe(0)
+    expect(pendingCount(at('2026-11-24', '06:30', ['2026-11-21'], '2026-11-20'))).toBe(1) // จันทร์ค้าง วันนี้ยังไม่ถึง 07:00
   })
   it('ignores days before the plan existed and handles no plan', () => {
-    expect(pendingCount(at('2026-11-23', '17:00', [], '2026-11-23'))).toBe(1)
-    expect(pendingCount(at('2026-11-23', '17:00', [], null))).toBe(0)
-    expect(pendingCount({ ...at('2026-11-23', '17:00'), schedule: {} })).toBe(0)
+    expect(pendingCount(at('2026-11-23', '07:00', [], '2026-11-23'))).toBe(1)
+    expect(pendingCount(at('2026-11-23', '07:00', [], null))).toBe(0)
+    expect(pendingCount({ ...at('2026-11-23', '07:00'), schedule: {} })).toBe(0)
   })
   it('uses the latest session even if dates are unsorted, and caps the number', () => {
-    expect(pendingCount(at('2026-11-24', '17:00', ['2026-11-23', '2026-11-21'], '2026-11-20'))).toBe(1)
-    expect(pendingCount(at('2028-11-20', '17:00', [], '2026-11-23'))).toBe(BADGE_CAP)
+    expect(pendingCount(at('2026-11-24', '07:00', ['2026-11-23', '2026-11-21'], '2026-11-20'))).toBe(1)
+    expect(pendingCount(at('2028-11-20', '07:00', [], '2026-11-23'))).toBe(BADGE_CAP)
   })
 })
 
 describe('shouldNotify', () => {
-  it('only on a training day, from 17:00, when today has not started', () => {
-    expect(shouldNotify(at('2026-11-23', '17:00'))).toBe(true)
-    expect(shouldNotify(at('2026-11-23', '16:00'))).toBe(false)
-    expect(shouldNotify(at('2026-11-23', '17:00', ['2026-11-23']))).toBe(false)
-    expect(shouldNotify(at('2026-11-25', '17:00'))).toBe(false) // วันพัก
-    expect(shouldNotify(at('2026-11-23', '17:00', [], null))).toBe(false)
-    expect(shouldNotify(at('2026-11-23', '17:00', [], '2026-11-24'))).toBe(false) // แผนยังไม่เริ่ม
+  it('only on a training day, from 07:00, when today has not started', () => {
+    expect(shouldNotify(at('2026-11-23', '07:00'))).toBe(true)
+    expect(shouldNotify(at('2026-11-23', '06:00'))).toBe(false)
+    expect(shouldNotify(at('2026-11-23', '07:00', ['2026-11-23']))).toBe(false)
+    expect(shouldNotify(at('2026-11-25', '07:00'))).toBe(false) // วันพัก
+    expect(shouldNotify(at('2026-11-23', '07:00', [], null))).toBe(false)
+    expect(shouldNotify(at('2026-11-23', '07:00', [], '2026-11-24'))).toBe(false) // แผนยังไม่เริ่ม
   })
 })
 

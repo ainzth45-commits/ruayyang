@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CalendarCheck, Check, Dumbbell, ListChecks, Play, Settings2 } from 'lucide-react'
-import { activeRest, formatClock, nextSet, weekdayOf } from '../logic'
+import { activeRest, formatClock, isLive, nextSet, weekdayOf } from '../logic'
 import type { FitRepo } from '../repo'
 import { FitProvider, useFit } from './FitContext'
 import { FitSettingsScreen } from './FitSettingsScreen'
@@ -40,17 +40,20 @@ function FitFrame() {
   const scheduledId = data ? data.schedule[weekdayOf(data.today)] : null
   const hasPlanToday = !!scheduledId && !!data?.exercises.some((e) => e.templateId === scheduledId)
   const begin = async (templateId: string) => { if (await start(templateId)) { pickToday(null); setWorking(true) } }
+  // บันทึกเองไว้บางท่า (ยังไม่กดเริ่ม) = ปุ่มกลางยังเป็น "เริ่มฝึก" → เริ่มจับเวลา เล่นท่าที่เหลือ
+  const quickOnly = !!session && session.startedAt === null && session.endedAt === null
   // ปุ่มกลาง: ยังไม่เริ่ม → เริ่มฝึกตามแผน (วันพัก = เลือกชุด) แล้วเข้าหน้าฝึก · เริ่มแล้ว → เข้าหน้าฝึก
   const center = () => {
     if (!data) return
+    if (quickOnly && session) return void begin(session.templateId ?? '')
     if (session) return setWorking(true)
     if (!data.templates.length) return go('plan')
     if (todayPick) return void begin(todayPick)
     if (hasPlanToday && scheduledId) return void begin(scheduledId)
     setPicking(true)
   }
-  const centerLabel = session ? (session.endedAt ? 'สรุปวันนี้' : 'ฝึกต่อ') : 'เริ่มฝึก'
-  const CenterIcon = session ? (session.endedAt ? Check : Dumbbell) : Play
+  const centerLabel = !session || quickOnly ? 'เริ่มฝึก' : session.endedAt ? 'สรุปวันนี้' : 'ฝึกต่อ'
+  const CenterIcon = !session || quickOnly ? Play : session.endedAt ? Check : Dumbbell
 
   return (
     <>
@@ -66,7 +69,7 @@ function FitFrame() {
           <TabButton icon={<Dumbbell size={22} strokeWidth={1.5} />} label="วันนี้" active={tab === 'today'} onClick={() => go('today')} />
           <TabButton icon={<CalendarCheck size={22} strokeWidth={1.5} />} label="ประวัติ" active={tab === 'history'} onClick={() => go('history')} />
           <div className="fit-center">
-            <button type="button" className={`fab fit-fab${session && !session.endedAt ? ' live' : ''}`} aria-label={`${centerLabel} (หน้าฝึก)`} disabled={busy && !session} onClick={center}>
+            <button type="button" className={`fab fit-fab${isLive(session) ? ' live' : ''}`} aria-label={`${centerLabel} (หน้าฝึก)`} disabled={busy && (!session || quickOnly)} onClick={center}>
               <CenterIcon size={26} strokeWidth={2} className={CenterIcon === Play ? 'fit-play' : undefined} />
             </button>
             <span className="fit-center-gap" aria-hidden />
@@ -89,7 +92,7 @@ function TabButton(props: { icon: React.ReactNode; label: string; active: boolea
 /** กันจอดับระหว่างฝึก (Screen Wake Lock) — ถูกปล่อยเมื่อสลับแอป จึงขอใหม่ทุกครั้งที่กลับมา */
 function useWakeLock() {
   const { data } = useFit()
-  const training = !!data?.session && !data.session.endedAt
+  const training = isLive(data?.session)
   useEffect(() => {
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
     if (!training || !nav.wakeLock) return

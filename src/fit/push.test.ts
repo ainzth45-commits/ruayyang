@@ -41,14 +41,20 @@ describe('syncBadge', () => {
 describe('badgeCount (used by FitContext and App)', () => {
   const week = { ...emptySchedule(), 1: 'push', 2: 'pull', 4: 'push', 5: 'pull', 6: 'leg' }
   const templates = [{ createdAt: '2026-11-21T00:00:00+07:00' }]
+  const started = (date: string) => ({ date, startedAt: `${date}T18:00:00+07:00`, endedAt: null })
   it('is 0 once today has a started workout', () => {
-    expect(badgeCount(templates, week, [{ date: '2026-11-23' }], new Date('2026-11-23T11:00:00Z'))).toBe(0)
+    expect(badgeCount(templates, week, [started('2026-11-23')], new Date('2026-11-23T11:00:00Z'))).toBe(0)
   })
-  it('counts Monday and Tuesday after 17:00 on Tuesday when neither was started', () => {
-    expect(badgeCount(templates, week, [{ date: '2026-11-21' }], new Date('2026-11-24T10:30:00Z'))).toBe(2)
+  it('counts Monday and Tuesday after 07:00 on Tuesday when neither was started', () => {
+    expect(badgeCount(templates, week, [started('2026-11-21')], new Date('2026-11-24T00:30:00Z'))).toBe(2)
   })
-  it('counts only Saturday at its own 17:00 for a plan that starts that day', () => {
-    expect(badgeCount(templates, week, [], new Date('2026-11-21T10:00:00Z'))).toBe(1)
-    expect(badgeCount(templates, week, [], new Date('2026-11-21T09:59:00Z'))).toBe(0)
+  it('counts only Saturday at its own 07:00 for a plan that starts that day', () => {
+    expect(badgeCount(templates, week, [], new Date('2026-11-21T00:00:00Z'))).toBe(1)
+    expect(badgeCount(templates, week, [], new Date('2026-11-20T23:59:00Z'))).toBe(0)
+  })
+  it('a partly hand-logged day (no timer, not complete) keeps the badge; a complete one clears it', () => {
+    const now = new Date('2026-11-23T12:00:00Z') // จันทร์ 19:00
+    expect(badgeCount(templates, week, [{ date: '2026-11-23', startedAt: null, endedAt: null }], now)).toBe(2) // เสาร์ 21 (Leg) + จันทร์ 23
+    expect(badgeCount(templates, week, [{ date: '2026-11-23', startedAt: null, endedAt: '2026-11-23T12:00:00Z' }], now)).toBe(0)
   })
 })

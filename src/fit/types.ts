@@ -61,7 +61,9 @@ export interface FitSession {
   date: DateKey
   templateId: string | null
   plan: PlanSnapshot
-  startedAt: string
+  /** กดเริ่มฝึก (จับเวลา) · null = บันทึกท่าที่เล่นเองระหว่างวัน ยังไม่ได้กดเริ่มฝึก */
+  startedAt: string | null
+  /** จบการฝึก · ถ้าบันทึกเองอย่างเดียว = เวลาที่บันทึกครบทุกท่า (ยังไม่ครบ = null) */
   endedAt: string | null
 }
 

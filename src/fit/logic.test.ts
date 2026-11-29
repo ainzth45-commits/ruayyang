@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeRest, AUTO_CLOSE_MS, estimateMinutes, planStart, splitName, targetSet, dayStatus, DEFAULT_SETTINGS, defaultWeight, elapsedMs, emptySchedule, formatClock, formatDuration, formatKg,
-  calendarDays, nextSet, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
+  calendarDays, countsAsTrained, isLive, nextSet, setsSinceStart, parseWeightsInput, previousFor, progress, repChoices, repsLabel, resolveEnd, restAfter, targetLabel, weekdayOf, weekStart, weekSummary,
 } from './logic'
 import type { FitSchedule, FitSession, FitSet, PlanSnapshot } from './types'
 
@@ -229,5 +229,38 @@ describe('calendarDays (Sunday-first like the money calendar)', () => {
   })
   it('does not move the training week: the week summary still runs Monday–Sunday', () => {
     expect(weekStart('2026-11-29')).toBe('2026-11-23') // อาทิตย์ยังเป็นวันสุดท้ายของสัปดาห์ฝึก
+  })
+})
+
+describe('hand-logged exercises without starting the timer (boss 29 Nov)', () => {
+  const quick = (over: Partial<FitSession> = {}) => session({ startedAt: null, ...over })
+  it('never auto-closes, shows no time and no rest, and is not live', () => {
+    const sets = [set('bench', 1, 0, null), set('bench', 2, 10, null)]
+    expect(resolveEnd(quick(), sets, T0 + 10 * AUTO_CLOSE_MS)).toBeNull()
+    expect(elapsedMs(quick(), T0 + 9_999_999)).toBe(0)
+    expect(elapsedMs(quick({ endedAt: iso(30) }), T0 + 9_999_999)).toBe(0)
+    expect(activeRest(quick(), sets, T0 + 5_000)).toBeNull()
+    expect(isLive(quick())).toBe(false)
+    expect(isLive(session())).toBe(true)
+    expect(isLive(session({ endedAt: iso(9) }))).toBe(false)
+    expect(isLive(null)).toBe(false)
+  })
+  it('counts as trained only once started, or once every set is logged (endedAt set)', () => {
+    expect(countsAsTrained(quick())).toBe(false)
+    expect(countsAsTrained(quick({ endedAt: iso(60) }))).toBe(true)
+    expect(countsAsTrained(session())).toBe(true)
+  })
+  it('starting later does not auto-close at once because of the morning sets, and skips them', () => {
+    // บันทึกเองตอนเช้า bench ครบ 2 เซ็ต · กดเริ่มฝึกตอนเย็น (อีก 8 ชม.)
+    const morning = [set('bench', 1, 0, null), set('bench', 2, 60, null)]
+    const startedAt = iso(8 * 3600)
+    const s = session({ startedAt })
+    expect(resolveEnd(s, morning, T0 + 8 * 3600_000 + 60_000)).toBeNull()
+    expect(resolveEnd(s, morning, T0 + 8 * 3600_000 + AUTO_CLOSE_MS + 1)).toBe(startedAt)
+    expect(nextSet(plan, morning)).toMatchObject({ exercise: { id: 'raise' }, setNo: 1 })
+    expect(setsSinceStart(s, morning)).toEqual([])
+    const evening = set('raise', 1, 8 * 3600 + 30, 60)
+    expect(setsSinceStart(s, [...morning, evening])).toEqual([evening])
+    expect(elapsedMs(s, T0 + 8 * 3600_000 + 120_000)).toBe(120_000)
   })
 })

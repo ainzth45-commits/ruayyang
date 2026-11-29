@@ -31,7 +31,7 @@ const sounds = () => ((window as SoundWindow).__soundLog ?? []).map((s) => s.nam
 const center = () => screen.getByRole('button', { name: /\(หน้าฝึก\)/ })
 
 describe('today = program only, centre button = workout', () => {
-  it('shows today’s program with image slots and no logging controls', async () => {
+  it('shows today’s program with image slots and no workout controls (only “log as done” per exercise)', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'ใช้แผน Push / Pull / Leg' }))
     expect(await screen.findByRole('heading', { name: 'Push' })).toBeTruthy()
@@ -136,4 +136,82 @@ describe('today = program only, centre button = workout', () => {
     expect(within(work).getByText('Pull')).toBeTruthy()
     expect((await repo.getSchedule())[3]).toBeNull()
   })
+})
+
+describe('log exercises played during the day without starting (boss 29 Nov)', () => {
+  const card = (name: string) => screen.getByRole('heading', { name }).closest('article') as HTMLElement
+
+  async function pushDay() {
+    const repo = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'ใช้แผน Push / Pull / Leg' }))
+    await screen.findByRole('heading', { name: 'Push' })
+    return repo
+  }
+
+  it('logs one exercise with no timer, keeps the badge, then the centre button starts the rest', async () => {
+    const repo = await pushDay()
+    const bench = 'Incline Dumbbell Bench Press (อกบน)'
+    fireEvent.click(within(card(bench)).getByRole('button', { name: 'บันทึกว่าเล่นแล้ว' }))
+    const sheet = await screen.findByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })
+    const rows = within(sheet).getAllByRole('listitem')
+    expect(rows.length).toBeGreaterThan(1)
+    // ปรับเซ็ตแรกเพิ่ม 1 ครั้ง แล้วบันทึกทุกเซ็ต
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'เพิ่มจำนวนครั้ง' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: `บันทึก ${rows.length} เซ็ต` }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })).toBeNull())
+
+    const [s] = await repo.listSessions('2026-11-23', '2026-11-23')
+    expect(s).toMatchObject({ startedAt: null, endedAt: null, templateId: expect.any(String) })
+    const sets = await repo.listSets([s.id])
+    expect(sets).toHaveLength(rows.length)
+    expect(sets.every((x) => x.restUntil === null)).toBe(true)
+    expect(within(card(bench)).getByText(/เล่นครบแล้ว/)).toBeTruthy()
+    expect(screen.getByText(/บันทึกเองแล้ว \d+\/\d+ เซ็ต · กดเริ่มฝึกเพื่อเล่นท่าที่เหลือ/)).toBeTruthy()
+    expect(center().getAttribute('aria-label')).toBe('เริ่มฝึก (หน้าฝึก)') // ยังไม่ครบ → ยังเป็นเริ่มฝึก
+
+    // เริ่มฝึกตอนนี้ → จับเวลา ข้ามท่าที่เล่นแล้ว ไปท่าที่ 2
+    fireEvent.click(center())
+    const work = await screen.findByRole('dialog', { name: 'หน้าฝึก' })
+    expect(within(work).queryByRole('heading', { name: bench })).toBeNull()
+    const [started] = await repo.listSessions('2026-11-23', '2026-11-23')
+    expect(started.startedAt).toBe(MONDAY.toISOString())
+    expect(started.id).toBe(s.id)
+    expect(screen.queryByRole('button', { name: 'บันทึกว่าเล่นแล้ว' })).toBeNull() // กำลังฝึก = บันทึกในหน้าฝึก
+  })
+
+  it('logging every exercise completes the day; untick everything removes the day again', async () => {
+    const repo = await pushDay()
+    const names = screen.getAllByRole('article').map((a) => within(a).getByRole('heading').getAttribute('aria-label')!)
+    for (const name of names) {
+      fireEvent.click(within(card(name)).getByRole('button', { name: /บันทึกว่าเล่นแล้ว|แก้ที่บันทึกไว้/ }))
+      const sheet = await screen.findByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })
+      fireEvent.click(within(sheet).getByRole('button', { name: /^บันทึก \d+ เซ็ต$/ }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })).toBeNull())
+    }
+    const [done] = await repo.listSessions('2026-11-23', '2026-11-23')
+    expect(done).toMatchObject({ startedAt: null, endedAt: MONDAY.toISOString() })
+    expect(await screen.findByText('บันทึกเองครบทุกท่าแล้ว เก่งมาก!')).toBeTruthy()
+    expect(center().getAttribute('aria-label')).toBe('สรุปวันนี้ (หน้าฝึก)')
+    expect(sounds()).toContain('kaching')
+
+    // เอาติ๊กเซ็ตหนึ่งออกจากท่าแรก → กลับเป็นไม่ครบ (จุดแดงกลับมา)
+    fireEvent.click(within(card(names[0])).getByRole('button', { name: 'แก้ที่บันทึกไว้' }))
+    let sheet = await screen.findByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'เซ็ต 1 เล่นแล้ว' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: /^บันทึก \d+ เซ็ต$/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })).toBeNull())
+    expect((await repo.listSessions('2026-11-23', '2026-11-23'))[0].endedAt).toBeNull()
+
+    // เอาออกทุกท่า → ไม่มีการฝึกวันนี้เลย (เปลี่ยนชุดได้อีก)
+    for (const name of names) {
+      fireEvent.click(within(card(name)).getByRole('button', { name: 'แก้ที่บันทึกไว้' }))
+      sheet = await screen.findByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })
+      for (const b of within(sheet).getAllByRole('button', { name: /เซ็ต \d+ เล่นแล้ว/ })) if (b.getAttribute('aria-pressed') === 'true') fireEvent.click(b)
+      fireEvent.click(within(sheet).getByRole('button', { name: 'ลบที่บันทึกไว้' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /บันทึกว่าเล่นแล้ว/ })).toBeNull())
+    }
+    expect(await repo.listSessions('2026-11-23', '2026-11-23')).toEqual([])
+    expect(await screen.findByRole('button', { name: /เปลี่ยนชุดของวันนี้/ })).toBeTruthy()
+  })
+
 })

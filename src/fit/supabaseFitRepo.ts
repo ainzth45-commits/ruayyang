@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { DateKey } from '../domain/types'
 import { DEFAULT_SETTINGS, emptySchedule } from './logic'
-import { validateExercise, validatePushKeys, validateSet, validateSettings, validateTemplate, type FitRepo, type PushKeys } from './repo'
+import { validateExercise, validatePushKeys, validateSessionTimes, validateSet, validateSettings, validateTemplate, type FitRepo, type PushKeys } from './repo'
 import type { FitExercise, FitSession, FitSet, FitSettings, FitTemplate, NewFitExercise, NewFitSet, Weekday } from './types'
 
 type Row = Record<string, any>
@@ -155,6 +155,7 @@ export class SupabaseFitRepo implements FitRepo {
   }
 
   async startSession(s: Omit<FitSession, 'id' | 'endedAt'>) {
+    validateSessionTimes(s.startedAt, null)
     const { data, error } = await this.sb.from('fit_sessions')
       .insert({ date: s.date, template_id: s.templateId, plan: s.plan, started_at: s.startedAt })
       .select('id,date,template_id,plan,started_at,ended_at').single()
@@ -166,6 +167,17 @@ export class SupabaseFitRepo implements FitRepo {
   async finishSession(id: string, endedAt: string) {
     const { error } = await this.sb.from('fit_sessions').update({ ended_at: endedAt }).eq('id', id).is('ended_at', null)
     if (error) fail(error, 'จบการฝึก')
+  }
+
+  async updateSession(id: string, patch: Partial<Pick<FitSession, 'startedAt' | 'endedAt'>>) {
+    const row: { started_at?: string | null; ended_at?: string | null } = {}
+    if (patch.startedAt !== undefined) row.started_at = patch.startedAt
+    if (patch.endedAt !== undefined) row.ended_at = patch.endedAt
+    if (!Object.keys(row).length) return
+    validateSessionTimes(patch.startedAt ?? null, patch.endedAt ?? null)
+    // ไม่ต้องอ่านค่าเดิมมาเช็ก: ฐานข้อมูลมี check (ended_at >= started_at) กันไว้อีกชั้น
+    const { error } = await this.sb.from('fit_sessions').update(row).eq('id', id)
+    if (error) fail(error, 'บันทึกการฝึก')
   }
 
   async deleteSession(id: string) {

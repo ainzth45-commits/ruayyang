@@ -76,6 +76,26 @@ describe('LocalFitRepo rules', () => {
     expect(await repo.listSets([s.id])).toEqual([])
   })
 
+  it('stores a hand-logged day without a start time, then starts, cancels back and marks it done', async () => {
+    const repo = fresh()
+    const t = await repo.saveTemplate({ name: 'Push', sort: 0 })
+    const e = await repo.saveExercise(exercise(t.id))
+    const s = await repo.startSession({ date: '2026-11-29', templateId: t.id, plan: snapshotPlan(t, [e]), startedAt: null })
+    expect(s).toMatchObject({ startedAt: null, endedAt: null })
+    await repo.logSet({ sessionId: s.id, exerciseId: e.id, setNo: 1, reps: 10, weightG: 8000, loggedAt: '2026-11-29T02:00:00Z', restUntil: null })
+    await repo.updateSession(s.id, { startedAt: '2026-11-29T11:00:00Z' })
+    expect((await repo.listSessions('2026-11-29', '2026-11-29'))[0].startedAt).toBe('2026-11-29T11:00:00Z')
+    await expect(repo.updateSession(s.id, { endedAt: '2026-11-29T10:00:00Z' })).rejects.toThrow('เวลาจบ') // จบก่อนเริ่มไม่ได้
+    await expect(repo.updateSession(s.id, { startedAt: 'เมื่อวาน' })).rejects.toThrow('เวลาเริ่ม')
+    await repo.updateSession(s.id, { startedAt: null })
+    await repo.updateSession(s.id, { endedAt: '2026-11-29T02:05:00Z' }) // บันทึกเองครบ: จบได้โดยไม่มีเวลาเริ่ม
+    expect((await repo.listSessions('2026-11-29', '2026-11-29'))[0]).toMatchObject({ startedAt: null, endedAt: '2026-11-29T02:05:00Z' })
+    await repo.updateSession(s.id, { endedAt: null })
+    expect((await repo.listSessions('2026-11-29', '2026-11-29'))[0].endedAt).toBeNull()
+    await expect(repo.updateSession('missing', { endedAt: null })).rejects.toThrow('ไม่พบ')
+    expect(await repo.listSets([s.id])).toHaveLength(1)
+  })
+
   it('keeps history when the plan is deleted and frees the weekday and images', async () => {
     const images = memorySlipStore()
     const repo = fresh(images)

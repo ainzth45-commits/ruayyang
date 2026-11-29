@@ -1,4 +1,4 @@
-// แจ้งเตือนวันฝึก 17:00 + ตัวเลขบนไอคอน — โมดูล pure ไม่มี import
+// แจ้งเตือนวันฝึก 07:00 + ตัวเลขบนไอคอน — โมดูล pure ไม่มี import
 // ใช้ร่วมกันทั้งหน้าเว็บ (src/fit/reminder.ts) และ Edge Function (supabase/functions/_shared/reminder.ts)
 // ⚠️ สองไฟล์ต้องเหมือนกันทุกไบต์ (มีเทสเทียบ) — แก้ที่ src แล้วคัดลอกไป _shared
 
@@ -6,7 +6,7 @@
 export type DayKey = string
 
 /** เวลาเริ่มนับวันฝึกของวันนี้ / เวลาส่งแจ้งเตือน (นาทีหลังเที่ยงคืน เวลาไทย) */
-export const REMIND_AT_MINUTES = 17 * 60
+export const REMIND_AT_MINUTES = 7 * 60
 /** ตัวเลขบนไอคอนสูงสุด */
 export const BADGE_CAP = 99
 
@@ -16,7 +16,7 @@ export interface ReminderState {
   minutes: number
   /** วันในสัปดาห์แบบ ISO (1 = จันทร์ … 7 = อาทิตย์) → ชุดท่า (null/ไม่มี = วันพัก) */
   schedule: Partial<Record<number, string | null>>
-  /** วันที่ที่เคยกดเริ่มฝึก (ลำดับไม่สำคัญ) */
+  /** วันที่ที่นับว่าฝึกแล้ว = กดเริ่มฝึก หรือบันทึกเองครบทุกท่า (ลำดับไม่สำคัญ) */
   sessionDates: DayKey[]
   /** วันเริ่มใช้แผน (null = ยังไม่มีแผน) */
   planStart: DayKey | null
@@ -41,8 +41,8 @@ function isoWeekday(ms: number): number {
 const DAY_MS = 86_400_000
 
 /**
- * จำนวนวันฝึกตามแผนที่ยังไม่ได้กดเริ่มฝึก นับตั้งแต่วันถัดจากครั้งล่าสุดที่กดเริ่ม (หรือวันเริ่มแผน)
- * วันนี้นับเมื่อเลย 17:00 แล้วเท่านั้น
+ * จำนวนวันฝึกตามแผนที่ยังไม่ได้ฝึก นับตั้งแต่วันถัดจากครั้งล่าสุดที่ฝึก (หรือวันเริ่มแผน)
+ * วันนี้นับเมื่อเลย 07:00 แล้วเท่านั้น
  */
 export function pendingCount(s: ReminderState): number {
   if (!s.planStart) return 0
@@ -58,7 +58,7 @@ export function pendingCount(s: ReminderState): number {
   return count
 }
 
-/** ส่งแจ้งเตือนวันนี้ไหม: วันฝึกตามแผน · เลย 17:00 แล้ว · วันนี้ยังไม่ได้กดเริ่มฝึก · แผนเริ่มแล้ว */
+/** ส่งแจ้งเตือนวันนี้ไหม: วันฝึกตามแผน · เลย 07:00 แล้ว · วันนี้ยังไม่ได้ฝึก · แผนเริ่มแล้ว */
 export function shouldNotify(s: ReminderState): boolean {
   if (!s.planStart || s.today < s.planStart) return false
   if (s.minutes < REMIND_AT_MINUTES) return false
