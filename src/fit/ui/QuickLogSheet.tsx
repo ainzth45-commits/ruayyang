@@ -1,16 +1,15 @@
 import { useState } from 'react'
 import { Check, Minus, Plus } from 'lucide-react'
 import { Sheet } from '../../ui/components/Sheet'
-import { defaultWeight, formatKg, targetLabel } from '../logic'
+import { defaultWeight, targetLabel } from '../logic'
 import type { FitSet, Grams, PlannedExercise } from '../types'
 import type { QuickRow } from './FitContext'
 import { ExName } from './parts'
+import { WeightPicker } from './WeightPicker'
 
 /** weightG: undefined = ยังไม่รู้น้ำหนัก ต้องเลือกก่อน · null = ไม่ใช้ดัมเบล (เลือกเองหรือครั้งก่อนเล่นแบบนั้น) */
 interface Row { on: boolean; reps: number; weightG: Grams | null | undefined }
 
-const BW = 'bw'
-const UNSET = ''
 
 /**
  * ค่าตั้งต้นของแต่ละเซ็ต: ที่บันทึกไว้แล้ว → ครั้งก่อน → ตามแผน (เล่นทั้งท่า = ติ๊กทุกเซ็ตไว้ให้)
@@ -62,13 +61,7 @@ export function QuickLogSheet({ exercise, existing, previous, weights, busy, onS
             <button type="button" className="fit-quick-set" aria-pressed={r.on} aria-label={`เซ็ต ${i + 1} เล่นแล้ว`} onClick={() => patch(i, { on: !r.on })}>
               <span className="fit-quick-check" aria-hidden>{r.on && <Check size={15} strokeWidth={3} />}</span>เซ็ต {i + 1}
             </button>
-            <select className={`fit-quick-weight num${r.weightG === undefined ? ' unset' : ''}`} aria-label={`น้ำหนักเซ็ต ${i + 1}`} disabled={!r.on}
-              value={r.weightG === undefined ? UNSET : r.weightG === null ? BW : String(r.weightG)}
-              onChange={(e) => e.target.value !== UNSET && pickWeight(i, e.target.value === BW ? null : Number(e.target.value))}>
-              {r.weightG === undefined && <option value={UNSET} disabled>เลือกน้ำหนัก</option>}
-              {options.map((g) => <option key={g} value={g}>{formatKg(g)} กก.</option>)}
-              <option value={BW}>ไม่ใช้ดัมเบล</option>
-            </select>
+            <WeightPicker value={r.weightG} options={options} label={`น้ำหนักเซ็ต ${i + 1}`} disabled={!r.on} onPick={(w) => pickWeight(i, w)} />
             <span className="fit-quick-reps" role="group" aria-label={`จำนวนครั้งเซ็ต ${i + 1}`}>
               <button type="button" aria-label="ลดจำนวนครั้ง" disabled={!r.on || r.reps <= 1} onClick={() => patch(i, { reps: r.reps - 1 })}><Minus size={16} /></button>
               <b className="num" aria-live="polite">{r.reps}</b>
