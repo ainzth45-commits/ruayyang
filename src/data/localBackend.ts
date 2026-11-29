@@ -10,7 +10,7 @@ import { LocalFitRepo } from '../fit/localFitRepo'
 const DEMO_FLAG = 'ruayyang-demo'
 const DEMO_VERSION = '3'
 const FIT_DEMO_FLAG = 'ruayyang-fit-demo'
-const FIT_DEMO_VERSION = '1'
+const FIT_DEMO_VERSION = '2'
 
 /** ล้างข้อมูลโหมด preview ทั้งหมด (localStorage ของแอป + รูปสลิปใน IndexedDB) */
 export async function resetLocalData(): Promise<void> {
@@ -43,7 +43,8 @@ export async function createLocalBackend(): Promise<Backend> {
   const fit = new LocalFitRepo(localStorage, slips)
   // ?demo=1 หรือ ?fitdemo=1 → ใส่ประวัติฝึกจำลอง ครั้งเดียวต่อเครื่อง (fitdemo ไม่ล้างข้อมูลอื่น · ไม่ทับวันที่มีการฝึกแล้ว · รูปท่าอยู่ครบ)
   if ((wantDemo || new URLSearchParams(location.search).has('fitdemo')) && localStorage.getItem(FIT_DEMO_FLAG) !== FIT_DEMO_VERSION) {
-    const { seedFitDemo } = await import('../fit/demoData')
+    const { removeV1Demo, seedFitDemo } = await import('../fit/demoData')
+    if (localStorage.getItem(FIT_DEMO_FLAG) === '1') await removeV1Demo(fit, bangkokToday()).catch(() => 0)
     await seedFitDemo(fit, bangkokToday()).then(() => localStorage.setItem(FIT_DEMO_FLAG, FIT_DEMO_VERSION), (e) => console.error('ใส่ข้อมูลฝึกจำลองไม่สำเร็จ', e))
   }
   return { repo, auth: localAuth(), fit }
