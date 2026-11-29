@@ -9,12 +9,15 @@ import { LocalFitRepo } from '../fit/localFitRepo'
 
 const DEMO_FLAG = 'ruayyang-demo'
 const DEMO_VERSION = '3'
+const FIT_DEMO_FLAG = 'ruayyang-fit-demo'
+const FIT_DEMO_VERSION = '1'
 
 /** ล้างข้อมูลโหมด preview ทั้งหมด (localStorage ของแอป + รูปสลิปใน IndexedDB) */
 export async function resetLocalData(): Promise<void> {
   localStorage.removeItem('ledger-local-v1')
   localStorage.removeItem('ruayyang-fit-v1')
   localStorage.removeItem(DEMO_FLAG)
+  localStorage.removeItem(FIT_DEMO_FLAG)
   await new Promise<void>((resolve) => {
     const req = indexedDB.deleteDatabase('ledger-slips')
     req.onsuccess = req.onerror = req.onblocked = () => resolve()
@@ -37,7 +40,13 @@ export async function createLocalBackend(): Promise<Backend> {
       localStorage.setItem(DEMO_FLAG, DEMO_VERSION)
     }
   }
-  return { repo, auth: localAuth(), fit: new LocalFitRepo(localStorage, slips) }
+  const fit = new LocalFitRepo(localStorage, slips)
+  // ?demo=1 หรือ ?fitdemo=1 → ใส่ประวัติฝึกจำลอง ครั้งเดียวต่อเครื่อง (fitdemo ไม่ล้างข้อมูลอื่น · ไม่ทับวันที่มีการฝึกแล้ว · รูปท่าอยู่ครบ)
+  if ((wantDemo || new URLSearchParams(location.search).has('fitdemo')) && localStorage.getItem(FIT_DEMO_FLAG) !== FIT_DEMO_VERSION) {
+    const { seedFitDemo } = await import('../fit/demoData')
+    await seedFitDemo(fit, bangkokToday()).then(() => localStorage.setItem(FIT_DEMO_FLAG, FIT_DEMO_VERSION), (e) => console.error('ใส่ข้อมูลฝึกจำลองไม่สำเร็จ', e))
+  }
+  return { repo, auth: localAuth(), fit }
 }
 
 /** login จำลองสำหรับ preview — รหัสอะไรก็ได้ที่ไม่ว่าง */
