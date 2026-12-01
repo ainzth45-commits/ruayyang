@@ -43,7 +43,12 @@ describe('+/− on the monthly amount', () => {
     fireEvent.click(minus())
     expect(amount().value).toBe('1,200.00')
     expect(screen.getByRole('status').textContent).toBe('1,250.50 − 50.50 = 1,200.00')
-    fireEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+    // ปุ่มบันทึกอยู่แถบล่างที่ตรึงไว้ (นอกพื้นที่เลื่อน) เหมือน + รายจ่ายรายวัน — แนบสลิปแล้วไม่ต้องเลื่อนหา
+    const save = screen.getByRole('button', { name: 'บันทึก' })
+    expect(save.closest('.sheet-footer')).toBeTruthy()
+    expect(save.closest('.sheet-body')).toBeNull()
+    expect(screen.getByRole('button', { name: 'เอาออกจากเดือนนี้' }).closest('.sheet-body')).toBeTruthy()
+    fireEvent.click(save)
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect((await repo.listEntries('2026-11', '2026-11')).find((e) => e.id === entry.id)?.amount).toBe(120_000)
   })

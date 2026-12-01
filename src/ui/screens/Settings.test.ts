@@ -6,7 +6,7 @@ import { LocalRepo, memoryKV, memorySlipStore } from '../../data/localRepo'
 import { AppProvider } from '../store'
 import { Settings } from './Settings'
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
 async function setup(endMonth: string | null = null) {
   const repo = new LocalRepo(memoryKV(), memorySlipStore())
   const item = await repo.saveItem({ name: 'ค่าไฟทดสอบ', kind: 'expense', defaultAmount: 99_900, isEstimate: true, startMonth: '2026-10', endMonth, sort: 0, archived: false })
@@ -65,6 +65,9 @@ describe('monthly recurring amounts live in settings', () => {
   })
 
   it('adds the next month from the monthly list and saving the form keeps the extended end month', async () => {
+    // ตรึงวันที่: รายการจบ พ.ย. 2026 ต้องยังไม่ "จบแล้ว" ตอนรันเทสต์ (เดิมพังเองเมื่อถึง ธ.ค. 2026)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-28T05:00:00Z'))
     const { repo, item } = await setup('2026-11')
     await repo.insertMonthsIfAbsent(['2026-10', '2026-11', '2026-12'])
     fireEvent.click(await screen.findByRole('button', { name: /ค่าไฟทดสอบ/ }))
