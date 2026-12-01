@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatBaht, parseMoneyInput, sanitizeText } from '../../domain/money'
 import { addMonths, monthLabel } from '../../domain/month'
 import { applyDefaultToFuture } from '../../domain/plan'
@@ -42,8 +43,32 @@ export function EntrySheet({ entry, item, onClose }: { entry: MonthEntry; item: 
   const check = receiptPaymentCheck(draft)
   const paymentBlocked = !isIncome && paid && (!entry.paid || changed || proofChanged) && check.status !== 'none' && check.status !== 'match'
   const locked = busy || reading
+  // ปุ่มบันทึกตรึงไว้แถบล่างนอกพื้นที่เลื่อน เหมือน "+ เพิ่มรายจ่ายรายวัน" — แนบสลิปแล้วไม่ต้องเลื่อนหา (เจ้านายขอ 2 ธ.ค.)
+  const [footerEl, setFooterEl] = useState<HTMLDivElement | null>(null)
+  const saveButton = (
+    <button
+      className="btn primary"
+      disabled={!p.ok || locked || paymentBlocked}
+      onClick={() => {
+        if (!p.ok || locked || paymentBlocked) return
+        pendingSave.current = run(async () => {
+          let warning: string | null = null
+          const payment = { amount: p.value, paid, note: sanitizeText(note) || null }
+          if (proofChanged) {
+            const result = await saveReceiptChanges(repo, entry, receipts, receiptMode, payment)
+            warning = result.warning
+          } else await repo.updateEntry(entry.id, payment)
+          if (changed && carry && item) await applyDefaultToFuture(repo, item, p.value, addMonths(entry.month, 1))
+          onClose()
+          return warning
+        }, paid && !entry.paid ? (isIncome ? 'รับเงินแล้ว' : 'จ่ายแล้ว') : 'บันทึกแล้ว', paid && !entry.paid ? 'kaching' : 'save').then((warning) => { if (warning) toast(warning, 'error') })
+      }}
+    >
+      บันทึก
+    </button>
+  )
   return (
-    <Sheet title={item?.name ?? 'รายการ'} onClose={onClose}>
+    <Sheet title={item?.name ?? 'รายการ'} onClose={onClose} footerRef={setFooterEl}>
       <div className="muted" style={{ marginBottom: 14, fontSize: 13.5 }}>
         {monthLabel(entry.month)}{item?.isEstimate ? ' · ยอดประมาณ' : ''}
       </div>
@@ -71,27 +96,8 @@ export function EntrySheet({ entry, item, onClose }: { entry: MonthEntry; item: 
         <span>โน้ต</span>
         <input className="input" {...textInputProps} onKeyDown={blurOnEnter} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <button
-        className="btn primary"
-        disabled={!p.ok || locked || paymentBlocked}
-        onClick={() => {
-          if (!p.ok || locked || paymentBlocked) return
-          pendingSave.current = run(async () => {
-            let warning: string | null = null
-            const payment = { amount: p.value, paid, note: sanitizeText(note) || null }
-            if (proofChanged) {
-              const result = await saveReceiptChanges(repo, entry, receipts, receiptMode, payment)
-              warning = result.warning
-            } else await repo.updateEntry(entry.id, payment)
-            if (changed && carry && item) await applyDefaultToFuture(repo, item, p.value, addMonths(entry.month, 1))
-            onClose()
-            return warning
-          }, paid && !entry.paid ? (isIncome ? 'รับเงินแล้ว' : 'จ่ายแล้ว') : 'บันทึกแล้ว', paid && !entry.paid ? 'kaching' : 'save').then((warning) => { if (warning) toast(warning, 'error') })
-        }}
-      >
-        บันทึก
-      </button>
-      <div style={{ marginTop: 10 }}>
+      {footerEl && createPortal(saveButton, footerEl)}
+      <div style={{ marginTop: 18 }}>
         <ConfirmButton
           label="เอาออกจากเดือนนี้"
           confirmLabel="แตะอีกครั้งเพื่อยืนยัน"
