@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { computeViewport, installViewport } from './viewport'
+import { computeViewport, installViewport, scrollToTopInScroller } from './viewport'
 
 describe('computeViewport', () => {
   it('keyboard closed', () => expect(computeViewport(932, 932, 0)).toEqual({ vvh: 932, vvt: 0, kb: 0, open: false }))
@@ -45,5 +45,37 @@ describe('iPhone visual viewport lifecycle', () => {
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('scrollToTopInScroller', () => {
+  function frame(scrollTop: number, rowTopOnScreen: number, scrollHeight = 2000, clientHeight = 600) {
+    const scroller = document.createElement('div')
+    scroller.className = 'sheet-body'
+    const row = document.createElement('button')
+    scroller.appendChild(row)
+    document.body.appendChild(scroller)
+    Object.defineProperties(scroller, { scrollTop: { value: scrollTop, writable: true }, scrollHeight: { value: scrollHeight }, clientHeight: { value: clientHeight } })
+    scroller.getBoundingClientRect = () => ({ top: 100, bottom: 700, height: 600 }) as DOMRect
+    row.getBoundingClientRect = () => ({ top: rowTopOnScreen, bottom: rowTopOnScreen + 90, height: 90 }) as DOMRect
+    const to = vi.fn()
+    scroller.scrollTo = to as never
+    return { scroller, row, to }
+  }
+  it('puts the row at the top of the sheet, with a small gap', () => {
+    const { row, to } = frame(300, 900) // แถวอยู่ล่างจอ 800px ใต้ขอบบนพื้นที่เลื่อน
+    scrollToTopInScroller(row)
+    expect(to).toHaveBeenCalledWith({ top: 300 + 800 - 8, behavior: 'auto' })
+  })
+  it('scrolls up for a row above, and clamps at both ends', () => {
+    const up = frame(500, 20) // แถวเลยขึ้นไปข้างบน
+    scrollToTopInScroller(up.row)
+    expect(up.to).toHaveBeenCalledWith({ top: 500 - 80 - 8, behavior: 'auto' })
+    const end = frame(1300, 650) // ท้ายรายการ เลื่อนเกินไม่ได้ (สูงสุด 2000-600)
+    scrollToTopInScroller(end.row)
+    expect(end.to).toHaveBeenCalledWith({ top: 1400, behavior: 'auto' })
+    const start = frame(0, 104) // อยู่บนสุดอยู่แล้ว
+    scrollToTopInScroller(start.row)
+    expect(start.to).not.toHaveBeenCalled()
   })
 })

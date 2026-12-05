@@ -39,6 +39,17 @@ export function revealInScroller(target: HTMLElement): void {
   if (top !== scroller.scrollTop) scroller.scrollTo({ top, behavior: 'auto' })
 }
 
+/** เลื่อนพื้นที่เลื่อนให้ target อยู่บนสุด (เว้นขอบนิดหน่อย) — ใช้หลังบันทึก ให้เห็นแถวที่เพิ่งแก้ทันที */
+export function scrollToTopInScroller(target: HTMLElement, gap = 8): void {
+  const scroller = target.closest<HTMLElement>('.sheet-body, .scroller, .login')
+  if (!scroller) return
+  const frame = scroller.getBoundingClientRect()
+  const row = target.getBoundingClientRect()
+  const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+  const top = Math.min(max, Math.max(0, scroller.scrollTop + row.top - frame.top - gap))
+  if (top !== scroller.scrollTop) scroller.scrollTo({ top, behavior: 'auto' })
+}
+
 let installed = false
 
 export function installViewport(): void {
