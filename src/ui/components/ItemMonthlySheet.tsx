@@ -12,7 +12,7 @@ import { Sheet } from './Sheet'
 const STATUS_LABEL = { paid: 'จ่ายแล้ว', estimate: 'ยอดประมาณ', pending: 'รอจ่าย' } as const
 
 /** ดูยอดที่ลงไว้ของรายการเดียวกันทุกเดือน โดยไม่สร้างหรือเขียนแผนเพิ่ม */
-export function ItemMonthlySheet({ item: initial, currentMonth, focus, onSelect, onExtended, onClose }: {
+export function ItemMonthlySheet({ item: initial, currentMonth, focus, onSelect, onExtended, onAddMonth, onClose }: {
   item: RecurringItem
   currentMonth: MonthKey
   /** เดือนที่เพิ่งบันทึก → เลื่อนแถวนั้นขึ้นบนสุด + ไฮไลต์สั้นๆ (at = เวลาที่บันทึก ใช้แยกการบันทึกแต่ละครั้ง) */
@@ -20,6 +20,8 @@ export function ItemMonthlySheet({ item: initial, currentMonth, focus, onSelect,
   onSelect: (entry: MonthEntry) => void
   /** ต่อเดือนแล้ว (เดือนสุดท้ายของรายการอาจเปลี่ยน) */
   onExtended?: (item: RecurringItem) => void
+  /** กดเพิ่มเดือน → เปิดฟอร์มกรอกเดือนใหม่ (ร่าง ยอดตั้งต้นเท่าเดือนล่าสุด) · ไม่ส่งมา = เพิ่มทันทีแบบเดิม */
+  onAddMonth?: (draft: MonthEntry) => void
   onClose: () => void
 }) {
   const { repo } = useApp()
@@ -39,13 +41,18 @@ export function ItemMonthlySheet({ item: initial, currentMonth, focus, onSelect,
   const current = data?.scope === scope ? data : null
   const nextMonth = current ? (current.entries.length ? addMonths(current.entries[current.entries.length - 1].month, 1) : item.startMonth) : null
 
-  const extend = () =>
-    run(async () => {
+  const extend = () => {
+    if (onAddMonth && current && nextMonth) {
+      const last = current.entries.at(-1)
+      return onAddMonth({ id: `new-${item.id}-${nextMonth}`, itemId: item.id, month: nextMonth, amount: last?.amount ?? item.defaultAmount, paid: false, note: null, receiptPath: null, receipts: [], receiptMode: null })
+    }
+    return run(async () => {
       const r = await extendItemOneMonth(repo, item)
       setItem(r.item)
       onExtended?.(r.item)
       reload()
     }, nextMonth ? `เพิ่ม ${monthLabel(nextMonth)} แล้ว` : 'เพิ่มแล้ว', 'save')
+  }
 
   // เพิ่งบันทึกเดือนไหน → แถวนั้นขึ้นบนสุด ครั้งเดียวต่อการบันทึก (โหลดใหม่ทีหลังไม่ดึงกลับ) · ไม่งั้นให้เห็นเดือนปัจจุบัน (เหมือนเดิม)
   const focused = useRef<number | null>(null)

@@ -1,7 +1,7 @@
 import type { Repo } from '../data/repo'
 import { addMonths, isActiveIn, monthRange } from './month'
 import { toSatang } from './money'
-import type { Category, MonthKey, NewEntry, RecurringItem, Satang } from './types'
+import type { Category, MonthEntry, MonthKey, NewEntry, RecurringItem, Satang } from './types'
 
 /**
  * สร้างรายการประจำให้เดือนที่ยังไม่เคยเปิด (idempotent)
@@ -59,12 +59,19 @@ export async function fillWidenedRange(repo: Repo, before: Pick<RecurringItem, '
  * ต่อรายการประจำอีก 1 เดือนหลังเดือนล่าสุดที่มีในแผน (ยอดเท่าเดือนล่าสุด)
  * ยืดเดือนสุดท้ายของรายการให้ถึงเดือนนั้น และเปิดเดือนนั้นในแผนถ้ายังไม่เคยเปิด
  */
-export async function extendItemOneMonth(repo: Repo, item: RecurringItem): Promise<{ item: RecurringItem; month: MonthKey; amount: Satang }> {
+export async function extendItemOneMonth(
+  repo: Repo,
+  item: RecurringItem,
+  /** amount = ยอดที่กรอกในฟอร์ม (ไม่ใส่ = เท่าเดือนล่าสุด) · month = เดือนที่ฟอร์มแสดงอยู่ ถ้าไม่ตรงกับเดือนถัดไปจริง = ไม่เพิ่ม */
+  opts: { amount?: Satang; month?: MonthKey } = {},
+): Promise<{ item: RecurringItem; month: MonthKey; amount: Satang; entry: MonthEntry }> {
   if (item.archived) throw new Error('รายการนี้ถูกลบแล้ว')
   const mine = (await repo.listEntries('2000-01', '9999-12')).filter((e) => e.itemId === item.id).sort((a, b) => a.month.localeCompare(b.month))
   const last = mine.at(-1)
   const month = last ? addMonths(last.month, 1) : item.startMonth
-  const amount = last?.amount ?? item.defaultAmount
+  // ฟอร์มเปิดค้างไว้แล้วมีเดือนเพิ่มจากที่อื่น → อย่าเพิ่มผิดเดือน
+  if (opts.month !== undefined && opts.month !== month) throw new Error(`เดือนถัดไปเปลี่ยนเป็น ${month} แล้ว ปิดแล้วกดเพิ่มเดือนใหม่อีกครั้ง`)
+  const amount = opts.amount ?? last?.amount ?? item.defaultAmount
   const needsEnd = item.endMonth !== null && item.endMonth < month
   const needsStart = month < item.startMonth
   const saved = needsEnd || needsStart
@@ -72,7 +79,9 @@ export async function extendItemOneMonth(repo: Repo, item: RecurringItem): Promi
     : item
   await repo.insertEntriesIfAbsent([{ itemId: item.id, month, amount, paid: false, note: null }])
   await ensureMonths(repo, month, month)
-  return { item: saved, month, amount }
+  const entry = (await repo.listEntries(month, month)).find((e) => e.itemId === item.id)
+  if (!entry) throw new Error('เพิ่มเดือนไม่สำเร็จ กรุณาลองใหม่')
+  return { item: saved, month, amount, entry }
 }
 
 /** เปลี่ยนยอดตั้งต้น + อัปเดตเดือนที่ยังไม่จ่ายตั้งแต่ fromMonth คืนจำนวนเดือนที่อัปเดต */
