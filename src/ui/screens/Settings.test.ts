@@ -73,14 +73,61 @@ describe('monthly recurring amounts live in settings', () => {
     await repo.insertMonthsIfAbsent(['2026-10', '2026-11', '2026-12'])
     fireEvent.click(await screen.findByRole('button', { name: /ค่าไฟทดสอบ/ }))
     fireEvent.click(screen.getByRole('button', { name: 'ยอดรายการนี้แต่ละเดือน' }))
+    const toTop = vi.spyOn(viewport, 'scrollToTopInScroller')
+    const decOf = async () => (await repo.listEntries('2026-12', '2026-12')).filter((e) => e.itemId === item.id)
+
+    // กดเพิ่มเดือน = ขึ้นฟอร์มกรอกก่อน (ยอดตั้งต้นเท่าเดือนล่าสุด) ยังไม่เพิ่มอะไร · ปิดไปเฉยๆ = ไม่เพิ่ม
     fireEvent.click(await screen.findByRole('button', { name: /เพิ่มเดือน ธ.ค. 2026/ }))
-    await screen.findByRole('button', { name: /เพิ่มเดือน ม.ค. 2027/ })
+    let form = await screen.findByRole('dialog', { name: 'ค่าไฟทดสอบ' })
+    expect(within(form).getByText(/ธ.ค. 2026 · เดือนใหม่/)).toBeTruthy()
+    expect((within(form).getByRole('textbox', { name: 'ยอด' }) as HTMLInputElement).value).toBe('250.00')
+    expect(within(form).queryByRole('button', { name: 'เอาออกจากเดือนนี้' })).toBeNull()
+    expect(await decOf()).toEqual([])
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
+    expect(await decOf()).toEqual([])
+    expect((await repo.listItems()).find((i) => i.id === item.id)?.endMonth).toBe('2026-11')
+
+    // กรอกยอด + ติ๊กจ่ายแล้ว + โน้ต → บันทึก = เพิ่มเดือนพร้อมค่าที่กรอก
+    fireEvent.click(screen.getByRole('button', { name: /เพิ่มเดือน ธ.ค. 2026/ }))
+    form = await screen.findByRole('dialog', { name: 'ค่าไฟทดสอบ' })
+    fireEvent.change(within(form).getByRole('textbox', { name: 'ยอด' }), { target: { value: '312.50' } })
+    fireEvent.click(within(form).getByRole('switch', { name: 'จ่ายแล้ว' }))
+    fireEvent.change(within(form).getByRole('textbox', { name: 'โน้ต' }), { target: { value: 'จ่ายผ่านแอป' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'บันทึก' }))
+    const history = await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
+    await within(history).findByText('312.50')
+    expect(await decOf()).toEqual([expect.objectContaining({ amount: 31_250, paid: true, note: 'จ่ายผ่านแอป' })])
+    expect((await repo.listItems()).find((i) => i.id === item.id)?.endMonth).toBe('2026-12')
+    // กลับมาแล้วเดือนใหม่อยู่บนสุด + ปุ่มเพิ่มเดือนเลื่อนเป็นเดือนถัดไป
+    await waitFor(() => expect(toTop).toHaveBeenCalled())
+    expect(toTop.mock.calls.at(-1)![0].textContent).toContain('ธ.ค. 2026')
+    expect(screen.getByRole('button', { name: /เพิ่มเดือน ม.ค. 2027/ })).toBeTruthy()
+
+    // ฟอร์มรายการประจำบันทึกแล้ว เดือนสุดท้ายไม่ย้อนกลับ
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.click(await screen.findByRole('button', { name: 'บันทึก' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'แก้ไขรายการประจำ' })).toBeNull())
     expect((await repo.listItems()).find((i) => i.id === item.id)?.endMonth).toBe('2026-12')
+  })
+
+  it('a failed save after the month was created does not create it twice on retry', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-28T05:00:00Z'))
+    const { repo, item } = await setup('2026-11')
+    const update = vi.spyOn(repo, 'updateEntry').mockRejectedValueOnce(new Error('เน็ตหลุด'))
+    fireEvent.click(await screen.findByRole('button', { name: /ค่าไฟทดสอบ/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'ยอดรายการนี้แต่ละเดือน' }))
+    fireEvent.click(await screen.findByRole('button', { name: /เพิ่มเดือน ธ.ค. 2026/ }))
+    const form = await screen.findByRole('dialog', { name: 'ค่าไฟทดสอบ' })
+    fireEvent.click(within(form).getByRole('switch', { name: 'จ่ายแล้ว' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'บันทึก' }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('dialog', { name: 'ค่าไฟทดสอบ' })).toBeTruthy() // พัง = ฟอร์มยังอยู่
+    fireEvent.click(within(form).getByRole('button', { name: 'บันทึก' }))
+    await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
     const dec = (await repo.listEntries('2026-12', '2026-12')).filter((e) => e.itemId === item.id)
-    expect(dec).toEqual([expect.objectContaining({ amount: 25_000, paid: false })])
+    expect(dec).toEqual([expect.objectContaining({ amount: 25_000, paid: true })])
   })
 
   it('uses +/− on the base amount of a saved item', async () => {

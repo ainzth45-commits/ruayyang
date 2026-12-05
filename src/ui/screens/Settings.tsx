@@ -197,6 +197,10 @@ function ItemSheet({ item, count, onClose }: { item: RecurringItem | null; count
   const [monthlyEntry, setMonthlyEntry] = useState<MonthEntry | null>(null)
   // เดือนที่เพิ่งบันทึกจากแผ่นยอดรายเดือน → กลับไปแล้วเลื่อนให้อยู่บนสุด (เจ้านายขอ 5 ธ.ค.)
   const [savedMonth, setSavedMonth] = useState<{ month: string; at: number } | null>(null)
+  // กดเพิ่มเดือน → ฟอร์มกรอกก่อน (เจ้านายขอ 5 ธ.ค.) · liveItem = รายการล่าสุดหลังยืดเดือนสุดท้าย
+  const [newMonthDraft, setNewMonthDraft] = useState<MonthEntry | null>(null)
+  const [liveItem, setLiveItem] = useState(item)
+  const extended = (saved: RecurringItem) => { setLiveItem(saved); setEnd(saved.endMonth ?? '') }
   const p = parseMoneyInput(amount, { allowZero: true })
   const clean = sanitizeText(name, 80)
   const monthOk = /^\d{4}-\d{2}$/.test(start) && (end === '' || (/^\d{4}-\d{2}$/.test(end) && end >= start))
@@ -217,13 +221,19 @@ function ItemSheet({ item, count, onClose }: { item: RecurringItem | null; count
       onClose()
     }, 'บันทึกแล้ว', 'save')
 
+  if (liveItem && newMonthDraft) {
+    const month = newMonthDraft.month
+    return <EntrySheet key={newMonthDraft.id} entry={newMonthDraft} item={liveItem} newMonth={{ item: liveItem, onExtended: extended }}
+      onSaved={() => setSavedMonth({ month, at: Date.now() })} onClose={() => setNewMonthDraft(null)} />
+  }
   if (item && monthlyEntry) {
     const month = monthlyEntry.month
     return <EntrySheet key={monthlyEntry.id} entry={monthlyEntry} item={item} onSaved={() => setSavedMonth({ month, at: Date.now() })} onClose={() => setMonthlyEntry(null)} />
   }
   if (item && history) {
-    return <ItemMonthlySheet item={item} currentMonth={thisMonth} focus={savedMonth} onSelect={(e) => { setSavedMonth(null); setMonthlyEntry(e) }}
-      onExtended={(saved) => setEnd(saved.endMonth ?? '')} onClose={() => { setSavedMonth(null); setHistory(false) }} />
+    return <ItemMonthlySheet item={liveItem ?? item} currentMonth={thisMonth} focus={savedMonth} onSelect={(e) => { setSavedMonth(null); setMonthlyEntry(e) }}
+      onAddMonth={(draft) => { setSavedMonth(null); setNewMonthDraft(draft) }}
+      onExtended={extended} onClose={() => { setSavedMonth(null); setHistory(false) }} />
   }
 
   return (

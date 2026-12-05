@@ -240,4 +240,14 @@ describe('extending a recurring item', () => {
     expect(r.item.endMonth).toBeNull()
     await expect(extendItemOneMonth(repo, { ...it0, archived: true })).rejects.toThrow('รายการนี้ถูกลบแล้ว')
   })
+
+  it('takes the amount typed in the form, refuses a stale month, and returns the created entry', async () => {
+    const it0 = await repo.saveItem({ ...base, startMonth: '2026-10', endMonth: '2026-12' })
+    await ensureMonths(repo, '2026-10', '2026-12')
+    await expect(extendItemOneMonth(repo, it0, { month: '2027-02' })).rejects.toThrow('เดือนถัดไปเปลี่ยน')
+    expect((await repo.listEntries('2027-01', '2027-12')).length).toBe(0)
+    const r = await extendItemOneMonth(repo, it0, { amount: 77_700, month: '2027-01' })
+    expect(r.entry).toMatchObject({ itemId: it0.id, month: '2027-01', amount: 77_700, paid: false })
+    expect((await repo.listEntries('2027-01', '2027-01')).find((e) => e.id === r.entry.id)?.amount).toBe(77_700)
+  })
 })
