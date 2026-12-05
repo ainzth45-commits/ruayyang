@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LocalRepo, memoryKV, memorySlipStore } from '../../data/localRepo'
 import { AppProvider } from '../store'
+import * as viewport from '../viewport'
 import { Settings } from './Settings'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
@@ -88,5 +89,37 @@ describe('monthly recurring amounts live in settings', () => {
     fireEvent.change(screen.getByLabelText('จำนวนที่เพิ่มหรือลด'), { target: { value: '100.10' } })
     fireEvent.click(screen.getByRole('button', { name: 'บวกเพิ่มจากยอดเดิม' }))
     expect((screen.getByRole('textbox', { name: 'ยอดตั้งต้นต่อเดือน (บาท)' }) as HTMLInputElement).value).toBe('1,099.10')
+  })
+
+  it('after saving a month it scrolls that month to the top and highlights it; closing without saving does not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T05:00:00Z'))
+    const toTop = vi.spyOn(viewport, 'scrollToTopInScroller')
+    const { repo, item } = await setup()
+    const more = ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06']
+    await repo.insertEntriesIfAbsent(more.map((month) => ({ itemId: item.id, month, amount: 12_345, paid: false, note: null })))
+    fireEvent.click(await screen.findByRole('button', { name: /ค่าไฟทดสอบ/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'ยอดรายการนี้แต่ละเดือน' }))
+    let history = await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
+    expect(toTop).not.toHaveBeenCalled()
+
+    // เปิดเดือนไกลๆ แล้วปิดโดยไม่บันทึก → ไม่เลื่อนไปที่เดือนนั้น
+    fireEvent.click(within(history).getByRole('button', { name: /มิ.ย. 2027/ }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    history = await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
+    expect(toTop).not.toHaveBeenCalled()
+
+    // แก้ยอดแล้วบันทึก → กลับมาแถวนั้นขึ้นบนสุด + ไฮไลต์
+    fireEvent.click(within(history).getByRole('button', { name: /มิ.ย. 2027/ }))
+    const editor = screen.getByRole('dialog', { name: 'ค่าไฟทดสอบ' })
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'ยอด' }), { target: { value: '200' } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'บันทึก' }))
+    history = await screen.findByRole('region', { name: 'ยอดรายการนี้แต่ละเดือน' })
+    await within(history).findByText('200.00')
+    await waitFor(() => expect(toTop).toHaveBeenCalledTimes(1))
+    const row = toTop.mock.calls[0][0]
+    expect(row.textContent).toContain('มิ.ย. 2027')
+    expect(row.className).toContain('just-saved')
+    expect(within(history).getAllByRole('button').filter((b) => b.className.includes('just-saved'))).toHaveLength(1)
   })
 })

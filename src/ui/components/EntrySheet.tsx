@@ -11,7 +11,13 @@ import { AmountAdjust } from './AmountAdjust'
 import { ReceiptAttachment } from './ReceiptAttachment'
 import { ConfirmButton, Sheet } from './Sheet'
 
-export function EntrySheet({ entry, item, onClose }: { entry: MonthEntry; item: RecurringItem | undefined; onClose: () => void }) {
+export function EntrySheet({ entry, item, onClose, onSaved }: {
+  entry: MonthEntry
+  item: RecurringItem | undefined
+  onClose: () => void
+  /** บันทึกสำเร็จ (เรียกก่อน onClose) — หน้าที่เปิดมาใช้เลื่อนไปแถวที่เพิ่งแก้ */
+  onSaved?: () => void
+}) {
   const { repo, toast } = useApp()
   const { busy, run } = useAction()
   const [amount, setAmount] = useState(formatBaht(entry.amount))
@@ -59,6 +65,7 @@ export function EntrySheet({ entry, item, onClose }: { entry: MonthEntry; item: 
             warning = result.warning
           } else await repo.updateEntry(entry.id, payment)
           if (changed && carry && item) await applyDefaultToFuture(repo, item, p.value, addMonths(entry.month, 1))
+          onSaved?.()
           onClose()
           return warning
         }, paid && !entry.paid ? (isIncome ? 'รับเงินแล้ว' : 'จ่ายแล้ว') : 'บันทึกแล้ว', paid && !entry.paid ? 'kaching' : 'save').then((warning) => { if (warning) toast(warning, 'error') })

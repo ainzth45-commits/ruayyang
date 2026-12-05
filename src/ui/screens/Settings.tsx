@@ -195,6 +195,8 @@ function ItemSheet({ item, count, onClose }: { item: RecurringItem | null; count
   const [applyFuture, setApplyFuture] = useState(true)
   const [history, setHistory] = useState(false)
   const [monthlyEntry, setMonthlyEntry] = useState<MonthEntry | null>(null)
+  // เดือนที่เพิ่งบันทึกจากแผ่นยอดรายเดือน → กลับไปแล้วเลื่อนให้อยู่บนสุด (เจ้านายขอ 5 ธ.ค.)
+  const [savedMonth, setSavedMonth] = useState<{ month: string; at: number } | null>(null)
   const p = parseMoneyInput(amount, { allowZero: true })
   const clean = sanitizeText(name, 80)
   const monthOk = /^\d{4}-\d{2}$/.test(start) && (end === '' || (/^\d{4}-\d{2}$/.test(end) && end >= start))
@@ -215,8 +217,14 @@ function ItemSheet({ item, count, onClose }: { item: RecurringItem | null; count
       onClose()
     }, 'บันทึกแล้ว', 'save')
 
-  if (item && monthlyEntry) return <EntrySheet key={monthlyEntry.id} entry={monthlyEntry} item={item} onClose={() => setMonthlyEntry(null)} />
-  if (item && history) return <ItemMonthlySheet item={item} currentMonth={thisMonth} onSelect={setMonthlyEntry} onExtended={(saved) => setEnd(saved.endMonth ?? '')} onClose={() => setHistory(false)} />
+  if (item && monthlyEntry) {
+    const month = monthlyEntry.month
+    return <EntrySheet key={monthlyEntry.id} entry={monthlyEntry} item={item} onSaved={() => setSavedMonth({ month, at: Date.now() })} onClose={() => setMonthlyEntry(null)} />
+  }
+  if (item && history) {
+    return <ItemMonthlySheet item={item} currentMonth={thisMonth} focus={savedMonth} onSelect={(e) => { setSavedMonth(null); setMonthlyEntry(e) }}
+      onExtended={(saved) => setEnd(saved.endMonth ?? '')} onClose={() => { setSavedMonth(null); setHistory(false) }} />
+  }
 
   return (
     <Sheet title={item ? 'แก้ไขรายการประจำ' : 'เพิ่มรายการประจำ'} onClose={onClose}>

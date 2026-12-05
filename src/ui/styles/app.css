@@ -583,3 +583,7 @@ html.kb-open .sheet-footer { padding-bottom: 10px; }
 .app[data-enter='l'] > .scroller { animation: mode-in-l .26s cubic-bezier(.2, .8, .2, 1); }
 @keyframes mode-in-r { from { transform: translateX(28px); opacity: 0; } }
 @keyframes mode-in-l { from { transform: translateX(-28px); opacity: 0; } }
+
+/* แถวที่เพิ่งบันทึก (กลับมาจากแผ่นแก้ยอด): ไฮไลต์จางลงเอง ให้รู้ว่าแถวไหน */
+.row.just-saved { animation: just-saved 1.6s ease-out; }
+@keyframes just-saved { 0%, 35% { box-shadow: inset 0 0 0 2px var(--gold-3); background-color: #fdf6e7; } }

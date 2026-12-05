@@ -5,16 +5,18 @@ import { addMonths, monthLabel } from '../../domain/month'
 import { extendItemOneMonth } from '../../domain/plan'
 import type { MonthEntry, MonthKey, RecurringItem } from '../../domain/types'
 import { useAction, useApp, useLoad } from '../store'
-import { revealInScroller } from '../viewport'
+import { revealInScroller, scrollToTopInScroller } from '../viewport'
 import { Money } from './Money'
 import { Sheet } from './Sheet'
 
 const STATUS_LABEL = { paid: 'จ่ายแล้ว', estimate: 'ยอดประมาณ', pending: 'รอจ่าย' } as const
 
 /** ดูยอดที่ลงไว้ของรายการเดียวกันทุกเดือน โดยไม่สร้างหรือเขียนแผนเพิ่ม */
-export function ItemMonthlySheet({ item: initial, currentMonth, onSelect, onExtended, onClose }: {
+export function ItemMonthlySheet({ item: initial, currentMonth, focus, onSelect, onExtended, onClose }: {
   item: RecurringItem
   currentMonth: MonthKey
+  /** เดือนที่เพิ่งบันทึก → เลื่อนแถวนั้นขึ้นบนสุด + ไฮไลต์สั้นๆ (at = เวลาที่บันทึก ใช้แยกการบันทึกแต่ละครั้ง) */
+  focus?: { month: MonthKey; at: number } | null
   onSelect: (entry: MonthEntry) => void
   /** ต่อเดือนแล้ว (เดือนสุดท้ายของรายการอาจเปลี่ยน) */
   onExtended?: (item: RecurringItem) => void
@@ -24,6 +26,7 @@ export function ItemMonthlySheet({ item: initial, currentMonth, onSelect, onExte
   const { busy, run } = useAction()
   const [item, setItem] = useState(initial)
   const currentRow = useRef<HTMLButtonElement>(null)
+  const focusRow = useRef<HTMLButtonElement>(null)
   const scope = item.id
   const { data, loading, reload } = useLoad(async () => {
     // แก้ช่วงเริ่ม/เลิกรายการภายหลังได้ แต่รายการที่เคยลงไว้ยังเป็นประวัติ
@@ -44,9 +47,18 @@ export function ItemMonthlySheet({ item: initial, currentMonth, onSelect, onExte
       reload()
     }, nextMonth ? `เพิ่ม ${monthLabel(nextMonth)} แล้ว` : 'เพิ่มแล้ว', 'save')
 
+  // เพิ่งบันทึกเดือนไหน → แถวนั้นขึ้นบนสุด ครั้งเดียวต่อการบันทึก (โหลดใหม่ทีหลังไม่ดึงกลับ) · ไม่งั้นให้เห็นเดือนปัจจุบัน (เหมือนเดิม)
+  const focused = useRef<number | null>(null)
   useEffect(() => {
+    if (focus) {
+      if (focusRow.current && focused.current !== focus.at) {
+        focused.current = focus.at
+        scrollToTopInScroller(focusRow.current)
+      }
+      return
+    }
     if (currentRow.current) revealInScroller(currentRow.current)
-  }, [current, currentMonth])
+  }, [current, currentMonth, focus])
 
   return (
     <Sheet title={<span style={{ overflowWrap: 'anywhere' }}>ยอดแต่ละเดือน · {item.name}</span>} onClose={onClose}>
@@ -62,12 +74,13 @@ export function ItemMonthlySheet({ item: initial, currentMonth, onSelect, onExte
           {current.entries.map((entry) => {
             const status = entryStatus(entry, item)
             const selected = entry.month === currentMonth
+            const justSaved = focus?.month === entry.month
             return (
               <button
                 key={entry.id}
                 type="button"
-                className="row"
-                ref={selected ? currentRow : undefined}
+                className={`row${justSaved ? ' just-saved' : ''}`}
+                ref={justSaved ? focusRow : selected ? currentRow : undefined}
                 aria-current={selected ? 'date' : undefined}
                 style={{ gridTemplateColumns: 'minmax(0, 1fr) auto auto', background: selected ? 'var(--cream)' : undefined }}
                 onClick={() => onSelect(entry)}
